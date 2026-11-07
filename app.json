@@ -2,7 +2,7 @@
   "expo": {
     "name": "PuzzleWala",
     "slug": "puzzlewala",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -42,8 +42,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-logo.png",
-          "imageWidth": 240,
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 200,
           "backgroundColor": "#FFFFFF"
         }
       ],
@@ -64,6 +64,14 @@
           "androidAppId": "ca-app-pub-1204260790574421~5019523733",
           "iosAppId": "ca-app-pub-1204260790574421~5019523733",
           "delayAppMeasurementInit": true
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.room.** { *; }"
+          }
         }
       ]
     ],
