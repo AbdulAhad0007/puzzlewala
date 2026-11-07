@@ -140,10 +140,22 @@ export function shuffledOrder(ids: number[], seed: string): number[] {
 
 export type AgeTier = 3 | 4 | 5 | 6;
 
-/** 2x2 boards start with one piece placed, leaving three for the child. Older tiers get more pieces. */
-export function difficultyFor(age: AgeTier): { grid: Grid; prefilled: number[] } {
-  if (age === 3 || age === 4) return { grid: { cols: 2, rows: 2 }, prefilled: [0] };
-  return { grid: { cols: 3, rows: 2 }, prefilled: [] };
+/** How many pieces a child drags in one puzzle. Picked at random for every new puzzle. */
+export type PieceCount = 5 | 6 | 7;
+export const PIECE_COUNTS: readonly PieceCount[] = [5, 6, 7];
+
+/**
+ * A board where the child places exactly `count` pieces. Rectangular boards can't hold 5 or 7
+ * pieces, so those start with a corner or two already in place, which also shows the picture.
+ */
+export function boardFor(count: PieceCount): { grid: Grid; prefilled: number[] } {
+  if (count === 5) return { grid: { cols: 3, rows: 2 }, prefilled: [0] };
+  if (count === 6) return { grid: { cols: 3, rows: 2 }, prefilled: [] };
+  return { grid: { cols: 3, rows: 3 }, prefilled: [0, 8] };
+}
+
+export function randomBoard(random: () => number = Math.random) {
+  return boardFor(PIECE_COUNTS[Math.floor(random() * PIECE_COUNTS.length) % PIECE_COUNTS.length]);
 }
 
 /** Never below two stars: mistakes are part of learning, not a failure. */

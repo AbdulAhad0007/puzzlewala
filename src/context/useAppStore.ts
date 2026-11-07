@@ -116,6 +116,8 @@ export interface AppState extends Prefs {
   profiles: Record<string, Profile>;
   daily: Record<string, DailyState>;
   sync: SyncStatus;
+  /** Play reminders on this device. Belongs to the phone, not a child. */
+  reminders: boolean;
 
   bootstrap: () => Promise<void>;
   reloadFromLocal: () => Promise<void>;
@@ -124,6 +126,7 @@ export interface AppState extends Prefs {
   deleteChild: (id: string) => Promise<void>;
   switchProfile: (id: string) => void;
   setPref: (patch: Partial<Prefs>) => void;
+  setReminders: (on: boolean) => void;
   setCurriculum: (patch: Partial<Curriculum>) => void;
   completePuzzle: (puzzleId: string, stars: number, now?: Date) => CompletionResult;
   savePuzzleSession: (data: PuzzleSessionData) => void;
@@ -160,6 +163,7 @@ export const useAppStore = create<AppState>()(
         profiles: {},
         daily: {},
         sync: syncManager.getStatus(),
+        reminders: true,
 
         // Local data is enough to run the app. Only a device with no profiles at all briefly
         // waits for the cloud, in case it has this installation's children.
@@ -242,6 +246,8 @@ export const useAppStore = create<AppState>()(
           writeSettings(p, settings);
         },
 
+        setReminders: (reminders) => set({ reminders }),
+
         setCurriculum: (patch) => {
           const p = activeProfile();
           if (p) writeSettings(p, { ...p.settings, curriculum: { ...p.settings.curriculum, ...patch } });
@@ -323,7 +329,7 @@ export const useAppStore = create<AppState>()(
       // A new key: Phase 1's demo-profile data stays on disk untouched and unread.
       name: 'puzzlewala-device-v2',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ activeProfileId, daily }) => ({ activeProfileId, daily }),
+      partialize: ({ activeProfileId, daily, reminders }) => ({ activeProfileId, daily, reminders }),
     },
   ),
 );

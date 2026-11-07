@@ -12,6 +12,7 @@ import { BADGES, getPuzzle, nextPuzzleInSet, type Puzzle } from '../data/puzzles
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { RootProps } from '../navigation/types';
+import { maybeShowInterstitial } from '../services/ads';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
 
@@ -90,6 +91,7 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
           size={22}
           style={styles.cta}
           onPress={() => {
+            maybeShowInterstitial();
             if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
             else navigation.goBack();
           }}
@@ -98,7 +100,10 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
           label={t('playAgain')}
           variant="blue"
           style={styles.cta}
-          onPress={() => navigation.replace('PuzzleGameplay', { puzzleId, fresh: true })}
+          onPress={() => {
+            maybeShowInterstitial();
+            navigation.replace('PuzzleGameplay', { puzzleId, fresh: true });
+          }}
         />
       </ScrollView>
       <Confetti />

@@ -2,18 +2,25 @@ import {
   Baloo2_400Regular, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, useFonts,
 } from '@expo-google-fonts/baloo-2';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import * as NativeSplash from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PlayLimitOverlay } from './src/components/PlayLimitOverlay';
 import { Txt } from './src/components/ui';
 import { useAppStore } from './src/context/useAppStore';
 import { useKioskMode } from './src/hooks/useKioskMode';
+import { useReminders } from './src/hooks/useReminders';
 import { usePlaytimeTracker } from './src/hooks/usePlaytime';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { initAds } from './src/services/ads';
 import { colors } from './src/theme/colors';
+
+// The system splash stays up until the app is ready, so the child sees one start screen, not two.
+NativeSplash.preventAutoHideAsync().catch(() => undefined);
+NativeSplash.setOptions({ duration: 300, fade: true });
 
 const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background } };
 
@@ -41,9 +48,19 @@ export default function App() {
   const { loaded, failed } = useAppLoaded();
   usePlaytimeTracker();
   useKioskMode();
+  useReminders(loaded);
 
   // A font failure falls back to system fonts rather than leaving the child on a blank screen.
   const ready = (fontsLoaded || fontError) && loaded;
+
+  useEffect(() => {
+    if (ready || failed) NativeSplash.hide();
+  }, [ready, failed]);
+
+  // Child-directed settings are applied before the first ad is ever requested.
+  useEffect(() => {
+    void initAds();
+  }, []);
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -63,14 +80,8 @@ export default function App() {
             </Txt>
           </View>
         ) : (
-          <View style={styles.message}>
-            <Image
-              source={require('./assets/logos/main-logo.png')}
-              style={styles.logo}
-              resizeMode="contain"
-              accessibilityLabel="PuzzleWala"
-            />
-          </View>
+          // Hidden behind the system splash while loading.
+          <View style={styles.root} />
         )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -80,5 +91,4 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  logo: { width: '100%', maxWidth: 420, height: 240 },
 });

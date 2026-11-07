@@ -7,7 +7,7 @@ import { listProfiles, loadChildState } from '../services/gameRepository';
 import { SoundService } from '../services/SoundService';
 import { getDb, useDriverForTests, type SqlDriver } from '../services/storage/localDatabase';
 import {
-  computeLayout, difficultyFor, isWithinSnap, makePieces, pieceEdges, piecePath, shuffledOrder,
+  boardFor, computeLayout, PIECE_COUNTS, randomBoard, isWithinSnap, makePieces, pieceEdges, piecePath, shuffledOrder,
   slotCenter, SNAP_THRESHOLD, starsForMisses, trayCenter,
 } from '../utils/jigsaw';
 import { makeQuestion } from '../utils/mathGate';
@@ -100,10 +100,13 @@ describe('jigsaw geometry', () => {
     }
   });
 
-  it('gives younger children an easier board and never below two stars', () => {
-    expect(difficultyFor(3).prefilled).toHaveLength(1);
-    expect(difficultyFor(4).prefilled).toHaveLength(1);
-    expect(difficultyFor(5).grid.cols).toBe(3);
+  it('leaves exactly 5, 6 or 7 pieces to place, and never below two stars', () => {
+    for (const count of PIECE_COUNTS) {
+      const { grid, prefilled } = boardFor(count);
+      expect(grid.cols * grid.rows - prefilled.length).toBe(count);
+    }
+    expect(PIECE_COUNTS.map((_, i) => randomBoard(() => i / 3 + 0.01)).map((b) => b.grid.cols * b.grid.rows - b.prefilled.length))
+      .toEqual([5, 6, 7]);
     expect(starsForMisses(0)).toBe(3);
     expect(starsForMisses(99)).toBe(2);
   });
@@ -154,13 +157,6 @@ describe('store on real SQLite', () => {
     expect(active().name).toBe('Ahad');
     expect(active().displayId).toMatch(/^PW-[23456789A-HJ-NP-Z]{6}$/);
     expect(levelState(getPuzzle('alphabet-A'), active().solved)).toBe('active');
-  });
-
-  it('maps age groups onto difficulty', async () => {
-    await store().updateChild(active().id, { ...child, ageGroup: '3-4' });
-    expect(difficultyFor(active().ageTier).prefilled).toHaveLength(1);
-    await store().updateChild(active().id, { ...child, ageGroup: '5-6' });
-    expect(difficultyFor(active().ageTier).grid.cols).toBe(3);
   });
 
   it('pays more for a first solve, keeps the best stars, and survives a reload', async () => {

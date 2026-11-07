@@ -5,16 +5,16 @@ import { useActiveProfile } from '../context/useAppStore';
 import { levelState, SETS, solvedCount } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { setKey } from '../i18n/strings';
-import type { RootProps } from '../navigation/types';
+import type { BrowseProps } from '../navigation/types';
 import { spacing } from '../theme/colors';
 
 /** Levels of one themed set: Animals, Fruits, Shapes, Colors, Word Builder or Aksharmala. */
-export function PuzzleSetScreen({ navigation, route }: RootProps<'PuzzleSet'>) {
+export function PuzzleSetScreen({ navigation, route }: BrowseProps<'PuzzleSet'>) {
   const t = useT();
   const { solved } = useActiveProfile();
   const set = SETS[route.params.setId];
   return (
-    <Screen>
+    <Screen edges={['top', 'left', 'right']}>
       <Header
         title={t(setKey(set.id))}
         sub={`${solvedCount(set.id, solved)}/${set.puzzles.length} ${t('solved')}`}

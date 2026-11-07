@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
+import { AdBanner } from '../components/AdBanner';
 import { AppLogo } from '../components/AppLogo';
 import { Header, Screen, Txt } from '../components/ui';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
@@ -34,6 +35,7 @@ export function BadgesScreen() {
           );
         })}
       </View>
+      <AdBanner />
     </Screen>
   );
 }

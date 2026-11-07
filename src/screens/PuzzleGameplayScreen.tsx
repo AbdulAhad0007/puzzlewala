@@ -11,7 +11,7 @@ import { withName } from '../i18n/strings';
 import type { RootProps } from '../navigation/types';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
-import { difficultyFor, starsForMisses } from '../utils/jigsaw';
+import { randomBoard, starsForMisses } from '../utils/jigsaw';
 
 const CLUE_MS = 3000;
 
@@ -27,7 +27,6 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
 
   // Worked out once per puzzle: settings or new saves mustn't rearrange a board in progress.
   const [start] = useState(() => {
-    const difficulty = difficultyFor(profile.ageTier);
     const saved = profile.session;
     if (saved?.current_level === puzzleId && !route.params.fresh) {
       return {
@@ -36,7 +35,8 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
         misses: saved.misses,
       };
     }
-    return { grid: difficulty.grid, placed: difficulty.prefilled, misses: 0 };
+    const board = randomBoard();
+    return { grid: board.grid, placed: board.prefilled, misses: 0 };
   });
 
   const [progress, setProgress] = useState(0);
@@ -113,7 +113,7 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
         />
       </View>
       <JigsawBoard
-        key={`${puzzleId}-${start.grid.cols}`}
+        key={`${puzzleId}-${start.grid.cols}x${start.grid.rows}`}
         puzzle={puzzle}
         grid={start.grid}
         prefilled={start.placed}

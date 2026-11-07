@@ -1,5 +1,6 @@
 export type Language = 'en' | 'hi';
-export type PlayLimit = 30 | 45 | 60 | 'none';
+export type PlayLimit = 15 | 30 | 45 | 60 | 'none';
+export const PLAY_LIMIT_CHOICES = [15, 30, 45, 60] as const;
 
 export interface Curriculum {
   phonics: boolean;
@@ -31,7 +32,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   pinned_enabled: false,
   play_limit_minutes: 45,
   offline_pack: true,
-  curriculum: { phonics: true, hindi: false, counting: true },
+  curriculum: { phonics: true, hindi: true, counting: true },
 };
 
 export interface GameRecord {

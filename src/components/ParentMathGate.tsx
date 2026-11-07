@@ -71,7 +71,7 @@ function GateBody({ onPass, onCancel }: { onPass: () => void; onCancel: () => vo
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(30,41,59,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  backdrop: { flex: 1, backgroundColor: 'rgba(30,42,59,0.5)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   sheet: { width: '100%', maxWidth: 380, backgroundColor: colors.card, borderRadius: radii.xl, padding: spacing.xl, gap: spacing.sm },
   center: { textAlign: 'center' },
   display: { minHeight: MIN_TOUCH, backgroundColor: colors.backgroundAlt, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },

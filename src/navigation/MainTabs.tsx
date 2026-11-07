@@ -1,34 +1,60 @@
 import { Feather } from '@expo/vector-icons';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { StackActions } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tap, Txt } from '../components/ui';
 import { useT } from '../hooks/useT';
 import type { StringKey } from '../i18n/strings';
+import { AlphabetLevelsScreen } from '../screens/AlphabetLevelsScreen';
 import { BadgesScreen } from '../screens/BadgesScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
 import { HomeScreen } from '../screens/HomeScreen';
-import { SettingsScreen } from '../screens/SettingsScreen';
-import { colors, MIN_TOUCH, radii, shadow } from '../theme/colors';
-import type { TabParamList } from './types';
+import { NumbersCategoryScreen } from '../screens/NumbersCategoryScreen';
+import { ParentZoneScreen } from '../screens/ParentZoneScreen';
+import { PuzzleSetScreen } from '../screens/PuzzleSetScreen';
+import { colors, radii, shadow } from '../theme/colors';
+import type { BrowseStackParamList, TabParamList } from './types';
 
 const Tab = createBottomTabNavigator<TabParamList>();
+const Stack = createNativeStackNavigator<BrowseStackParamList>();
 
-const TABS: Record<keyof TabParamList, { icon: keyof typeof Feather.glyphMap; label: StringKey }> = {
-  Home: { icon: 'home', label: 'tabHome' },
-  Puzzles: { icon: 'grid', label: 'tabPuzzles' },
-  Badges: { icon: 'award', label: 'tabBadges' },
-  Parents: { icon: 'settings', label: 'tabParents' },
+const TABS: Record<keyof TabParamList, { icon: keyof typeof Feather.glyphMap; label: StringKey; tint: string; soft: string }> = {
+  Home: { icon: 'home', label: 'tabHome', tint: colors.skyBlueDark, soft: colors.skyBlueSoft },
+  Puzzles: { icon: 'grid', label: 'tabPuzzles', tint: colors.candyPinkDark, soft: colors.candyPinkSoft },
+  Badges: { icon: 'award', label: 'tabBadges', tint: colors.sunshineText, soft: colors.sunshineSoft },
+  Parents: { icon: 'user', label: 'tabParents', tint: colors.lavenderDark, soft: colors.lavenderSoft },
 };
 
-/** Height the bar takes over content, so screens can leave room for it. */
-export const TAB_BAR_SPACE = 88;
+const stackOptions = { headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.background } } as const;
 
-function LargeTabBar({ state, navigation }: BottomTabBarProps) {
+// Category screens live inside the tab, so the navigation bar stays on screen while browsing.
+function HomeStack() {
+  return (
+    <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="HomeMain" component={HomeScreen} />
+      <Stack.Screen name="AlphabetLevels" component={AlphabetLevelsScreen} />
+      <Stack.Screen name="Numbers" component={NumbersCategoryScreen} />
+      <Stack.Screen name="PuzzleSet" component={PuzzleSetScreen} />
+    </Stack.Navigator>
+  );
+}
+
+function PuzzlesStack() {
+  return (
+    <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="PuzzlesMain" component={CategoriesScreen} />
+      <Stack.Screen name="PuzzleSet" component={PuzzleSetScreen} />
+    </Stack.Navigator>
+  );
+}
+
+function NavBar({ state, navigation }: BottomTabBarProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { marginBottom: Math.max(insets.bottom, 12) }]} accessibilityRole="tablist">
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {state.routes.map((route, index) => {
         const on = state.index === index;
         const tab = TABS[route.name as keyof TabParamList];
@@ -41,11 +67,19 @@ function LargeTabBar({ state, navigation }: BottomTabBarProps) {
             testID={`tab-${route.name}`}
             onPress={() => {
               if (!on) navigation.navigate(route.name);
+              // Tapping the open tab again goes back to its first screen.
+              else if (route.state?.key && (route.state.index ?? 0) > 0) {
+                navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
+              }
             }}
-            style={[styles.tab, on && styles.tabOn]}
+            style={styles.tab}
           >
-            <Feather name={tab.icon} size={24} color={on ? colors.textDark : colors.textMuted} />
-            <Txt weight="bold" size={13} color={on ? colors.textDark : colors.textMuted} numberOfLines={1}>{t(tab.label)}</Txt>
+            <View style={[styles.pill, on && { backgroundColor: tab.soft }]}>
+              <Feather name={tab.icon} size={24} color={on ? tab.tint : colors.lockedText} />
+            </View>
+            <Txt weight={on ? 'black' : 'bold'} size={12} color={on ? tab.tint : colors.lockedText} numberOfLines={1}>
+              {t(tab.label)}
+            </Txt>
           </Tap>
         );
       })}
@@ -56,21 +90,22 @@ function LargeTabBar({ state, navigation }: BottomTabBarProps) {
 export function MainTabs() {
   return (
     <Tab.Navigator
-      tabBar={(props) => <LargeTabBar {...props} />}
+      tabBar={(props) => <NavBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Puzzles" component={CategoriesScreen} />
+      <Tab.Screen name="Home" component={HomeStack} />
+      <Tab.Screen name="Puzzles" component={PuzzlesStack} />
       <Tab.Screen name="Badges" component={BadgesScreen} />
-      <Tab.Screen name="Parents" component={SettingsScreen} />
+      <Tab.Screen name="Parents" component={ParentZoneScreen} />
     </Tab.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row', backgroundColor: colors.card, borderRadius: radii.xl, marginHorizontal: 12, marginTop: 4, padding: 6, gap: 4, ...shadow,
+    flexDirection: 'row', backgroundColor: colors.card, paddingTop: 8, paddingHorizontal: 8,
+    borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg, ...shadow,
   },
-  tab: { flex: 1, minHeight: MIN_TOUCH + 8, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: colors.sunshine },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
+  pill: { width: 60, height: 34, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
 });

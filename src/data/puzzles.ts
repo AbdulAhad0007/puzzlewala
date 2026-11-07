@@ -1,4 +1,6 @@
-export type SetId = 'alphabet' | 'numbers' | 'animals' | 'fruits' | 'shapes' | 'colors' | 'words' | 'hindi';
+export type SetId =
+  | 'alphabet' | 'numbers' | 'animals' | 'fruits' | 'shapes' | 'colors' | 'words' | 'hindi'
+  | 'vyanjan' | 'vehicles' | 'vegetables' | 'birds' | 'sea';
 export type SpeechLang = 'en-IN' | 'hi-IN';
 
 export interface Puzzle {
@@ -23,8 +25,8 @@ export interface Puzzle {
 }
 
 const ART: [string, string][] = [
-  ['#BFE6FF', '#EAF7FF'], ['#FFE3A8', '#FFF6DE'], ['#FFD0DD', '#FFF0F4'],
-  ['#C6F2D6', '#EFFCF4'], ['#DBD0FF', '#F4F0FF'],
+  ['#C7E5F7', '#EEF7FD'], ['#FBE3AE', '#FEF7E6'], ['#F8D2E0', '#FDF0F5'],
+  ['#C8EEE2', '#F0FAF7'], ['#DFD1F0', '#F7F2FC'],
 ];
 const artFor = (i: number) => ART[i % ART.length];
 
@@ -98,6 +100,39 @@ export const hindiPuzzles: Puzzle[] = HINDI.map(([letter, word, emoji], i) => ({
   glyph: letter, speak: `${letter} से ${word}`, lang: 'hi-IN', art: artFor(i),
 }));
 
+// Common consonants with a word a young child knows. ङ, ञ, ण and ष are left out: no simple picture words.
+const VYANJAN: [string, string, string][] = [
+  ['क', 'कबूतर', '🕊️'], ['ख', 'खरगोश', '🐰'], ['ग', 'गाय', '🐄'], ['घ', 'घर', '🏠'],
+  ['च', 'चम्मच', '🥄'], ['छ', 'छाता', '☂️'], ['ज', 'जहाज़', '🚢'], ['झ', 'झंडा', '🚩'],
+  ['ट', 'टमाटर', '🍅'], ['ठ', 'ठेला', '🛒'], ['ड', 'डमरू', '🥁'], ['ढ', 'ढोल', '🪘'],
+  ['त', 'तितली', '🦋'], ['थ', 'थाली', '🍽️'], ['द', 'दवात', '🖋️'], ['ध', 'धनुष', '🏹'],
+  ['न', 'नल', '🚰'], ['प', 'पतंग', '🪁'], ['फ', 'फूल', '🌸'], ['ब', 'बकरी', '🐐'],
+  ['भ', 'भालू', '🐻'], ['म', 'मछली', '🐟'], ['य', 'यान', '🚀'], ['र', 'रस्सी', '🪢'],
+  ['ल', 'लट्टू', '🪀'], ['व', 'वन', '🌳'], ['श', 'शेर', '🦁'], ['स', 'सेब', '🍎'],
+  ['ह', 'हाथी', '🐘'], ['त्र', 'त्रिशूल', '🔱'],
+];
+export const vyanjanPuzzles: Puzzle[] = VYANJAN.map(([letter, word, emoji], i) => ({
+  id: `vyanjan-${i + 1}`, setId: 'vyanjan', title: `${letter} से ${word}`, short: letter, emoji, emojiCount: 1,
+  glyph: letter, speak: `${letter} से ${word}`, lang: 'hi-IN', art: artFor(i),
+}));
+
+export const vehiclePuzzles = named('vehicles', [
+  ['Car', '🚗'], ['Bus', '🚌'], ['Train', '🚂'], ['Aeroplane', '✈️'], ['Rocket', '🚀'], ['Bicycle', '🚲'],
+  ['Helicopter', '🚁'], ['Boat', '⛵'], ['Tractor', '🚜'], ['Fire Truck', '🚒'], ['Ambulance', '🚑'], ['Auto', '🛺'],
+]);
+export const vegetablePuzzles = named('vegetables', [
+  ['Carrot', '🥕'], ['Tomato', '🍅'], ['Potato', '🥔'], ['Onion', '🧅'], ['Corn', '🌽'], ['Brinjal', '🍆'],
+  ['Broccoli', '🥦'], ['Cucumber', '🥒'], ['Chilli', '🌶️'], ['Pumpkin', '🎃'], ['Garlic', '🧄'], ['Mushroom', '🍄'],
+]);
+export const birdPuzzles = named('birds', [
+  ['Parrot', '🦜'], ['Peacock', '🦚'], ['Owl', '🦉'], ['Duck', '🦆'], ['Hen', '🐔'],
+  ['Eagle', '🦅'], ['Penguin', '🐧'], ['Flamingo', '🦩'], ['Swan', '🦢'], ['Dove', '🕊️'],
+]);
+export const seaPuzzles = named('sea', [
+  ['Fish', '🐟'], ['Whale', '🐳'], ['Dolphin', '🐬'], ['Octopus', '🐙'], ['Crab', '🦀'],
+  ['Turtle', '🐢'], ['Shark', '🦈'], ['Shrimp', '🦐'], ['Squid', '🦑'], ['Seal', '🦭'],
+]);
+
 export interface PuzzleSet {
   id: SetId;
   emoji: string;
@@ -107,17 +142,34 @@ export interface PuzzleSet {
 }
 
 export const SETS: Record<SetId, PuzzleSet> = {
-  alphabet: { id: 'alphabet', emoji: '🔤', color: '#56B7F5', soft: '#DCF0FE', puzzles: alphabetPuzzles },
-  numbers: { id: 'numbers', emoji: '🔢', color: '#FFD166', soft: '#FFF4D6', puzzles: numberPuzzles },
-  animals: { id: 'animals', emoji: '🦁', color: '#FFB36B', soft: '#FFEEDD', puzzles: animalPuzzles },
-  fruits: { id: 'fruits', emoji: '🍓', color: '#FF8FAB', soft: '#FFE6ED', puzzles: fruitPuzzles },
-  shapes: { id: 'shapes', emoji: '🔷', color: '#B8A2F8', soft: '#EEE9FE', puzzles: shapePuzzles },
-  colors: { id: 'colors', emoji: '🎨', color: '#80DFA3', soft: '#E0F8E9', puzzles: colorPuzzles },
-  words: { id: 'words', emoji: '📝', color: '#7FD6D6', soft: '#E0F7F7', puzzles: wordPuzzles },
-  hindi: { id: 'hindi', emoji: 'अ', color: '#F7A072', soft: '#FFEDE3', puzzles: hindiPuzzles },
+  alphabet: { id: 'alphabet', emoji: '🔤', color: '#72BCE8', soft: '#E4F2FB', puzzles: alphabetPuzzles },
+  numbers: { id: 'numbers', emoji: '🔢', color: '#F7C65C', soft: '#FDF3DC', puzzles: numberPuzzles },
+  animals: { id: 'animals', emoji: '🦁', color: '#F2A866', soft: '#FDEEDF', puzzles: animalPuzzles },
+  fruits: { id: 'fruits', emoji: '🍓', color: '#F095B5', soft: '#FCE8F0', puzzles: fruitPuzzles },
+  shapes: { id: 'shapes', emoji: '🔷', color: '#B89AD8', soft: '#F1EBF9', puzzles: shapePuzzles },
+  colors: { id: 'colors', emoji: '🎨', color: '#7DD6BE', soft: '#E2F6F0', puzzles: colorPuzzles },
+  words: { id: 'words', emoji: '📝', color: '#6CC6D6', soft: '#E0F4F8', puzzles: wordPuzzles },
+  hindi: { id: 'hindi', emoji: 'अ', color: '#F2A07A', soft: '#FDECE3', puzzles: hindiPuzzles },
+  vyanjan: { id: 'vyanjan', emoji: 'क', color: '#D99BCB', soft: '#F8EAF4', puzzles: vyanjanPuzzles },
+  vehicles: { id: 'vehicles', emoji: '🚂', color: '#7FA8E6', soft: '#E7EEFB', puzzles: vehiclePuzzles },
+  vegetables: { id: 'vegetables', emoji: '🥕', color: '#8FD3A0', soft: '#E5F6EA', puzzles: vegetablePuzzles },
+  birds: { id: 'birds', emoji: '🦜', color: '#F2BE5C', soft: '#FDF2DC', puzzles: birdPuzzles },
+  sea: { id: 'sea', emoji: '🐳', color: '#6CC8D0', soft: '#DFF5F6', puzzles: seaPuzzles },
 };
 
 export const PICTURE_WORLDS: SetId[] = ['animals', 'fruits', 'shapes', 'colors'];
+
+/** Sets shown on the Home screen. Everything else lives on the Puzzles screen, never both. */
+export const HOME_SETS: SetId[] = ['hindi', 'alphabet', 'numbers', 'animals'];
+export const MORE_SETS: SetId[] = ['vyanjan', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors', 'words'];
+
+/** Learning sets a parent can switch off in the Parent Zone. */
+export function setEnabled(id: SetId, c: { phonics: boolean; hindi: boolean; counting: boolean }): boolean {
+  if (id === 'alphabet' || id === 'words') return c.phonics;
+  if (id === 'hindi' || id === 'vyanjan') return c.hindi;
+  if (id === 'numbers') return c.counting;
+  return true;
+}
 
 export const NUMBER_RANGES = [
   { key: '1-10', from: 1, to: 10 },
@@ -175,6 +227,10 @@ export const BADGES: Badge[] = [
   { id: 'fruits', name: 'Fruit Friend', nameHi: 'फलों का दोस्त', emoji: '🍓', goal: 'Finish 5 fruits', goalHi: '5 फल पूरे करो', earned: (s) => solvedCount('fruits', s) >= 5 },
   { id: 'shapes', name: 'Shape Wizard', nameHi: 'आकार जादूगर', emoji: '🔷', goal: 'Finish 5 shapes', goalHi: '5 आकार पूरे करो', earned: (s) => solvedCount('shapes', s) >= 5 },
   { id: 'words', name: 'Word Builder', nameHi: 'शब्द निर्माता', emoji: '📝', goal: 'Finish 5 words', goalHi: '5 शब्द पूरे करो', earned: (s) => solvedCount('words', s) >= 5 },
+  { id: 'vyanjan', name: 'Hindi Hero', nameHi: 'हिंदी हीरो', emoji: 'क', goal: 'Finish 10 Vyanjan', goalHi: '10 व्यंजन पूरे करो', earned: (s) => solvedCount('vyanjan', s) >= 10 },
+  { id: 'vehicles', name: 'Speed Racer', nameHi: 'तेज़ सवार', emoji: '🚂', goal: 'Finish 5 vehicles', goalHi: '5 गाड़ियाँ पूरी करो', earned: (s) => solvedCount('vehicles', s) >= 5 },
+  { id: 'veggies', name: 'Veggie Chef', nameHi: 'सब्ज़ी शेफ़', emoji: '🥕', goal: 'Finish 5 vegetables', goalHi: '5 सब्ज़ियाँ पूरी करो', earned: (s) => solvedCount('vegetables', s) >= 5 },
+  { id: 'nature', name: 'Nature Buddy', nameHi: 'प्रकृति दोस्त', emoji: '🐳', goal: 'Finish 5 birds & 5 sea animals', goalHi: '5 पक्षी और 5 समुद्री जीव पूरे करो', earned: (s) => solvedCount('birds', s) >= 5 && solvedCount('sea', s) >= 5 },
   { id: 'stars', name: 'Star Collector', nameHi: 'सितारा संग्रहकर्ता', emoji: '🌟', goal: 'Win 50 stars', goalHi: '50 सितारे जीतो', earned: (s) => countStars(s) >= 50 },
 ];
 

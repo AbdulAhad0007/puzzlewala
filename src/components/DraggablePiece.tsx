@@ -109,7 +109,7 @@ export const DraggablePiece = memo(function DraggablePiece({
           <Defs>
             <ClipPath id={clipId}><Path d={path} /></ClipPath>
           </Defs>
-          {placed ? null : <Path d={path} fill="#1E293B" opacity={0.2} transform={`translate(${cell * 0.012} ${cell * 0.035})`} />}
+          {placed ? null : <Path d={path} fill={colors.skyBlueDark} opacity={0.18} transform={`translate(${cell * 0.012} ${cell * 0.035})`} />}
           <G clipPath={`url(#${clipId})`}>
             <PuzzleArt puzzle={puzzle} w={grid.cols * cell} h={grid.rows * cell} gradientId={`art-${piece.id}`} />
           </G>

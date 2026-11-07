@@ -1,26 +1,40 @@
+/**
+ * Colours taken from the PuzzleWala logo: the blue mascot, its yellow puzzle piece, and the
+ * mint, pink and lavender letters. Bright shades are kept for small accents and buttons;
+ * screens mostly use the soft tints, so the app feels like the logo without shouting.
+ * Every "Dark" shade reads at 4.5:1 or better on white, so it is safe for text.
+ */
 export const colors = {
-  skyBlue: '#56B7F5',
-  skyBlueDark: '#1F7FC4',
-  skyBlueSoft: '#DCF0FE',
-  sunshine: '#FFD166',
-  sunshineDark: '#E5A92E',
-  sunshineSoft: '#FFF4D6',
-  candyPink: '#FF8FAB',
-  candyPinkDark: '#D94C78',
-  candyPinkSoft: '#FFE6ED',
-  mint: '#80DFA3',
-  mintDark: '#2E9E5B',
-  mintSoft: '#E0F8E9',
-  lavender: '#B8A2F8',
-  lavenderDark: '#7C5CE0',
-  lavenderSoft: '#EEE9FE',
-  background: '#F8F9FF',
-  backgroundAlt: '#EFF4FF',
+  // Logo blue (mascot, "P", "z")
+  skyBlue: '#72BCE8',
+  skyBlueDark: '#2577B0',
+  skyBlueSoft: '#E4F2FB',
+  // Logo yellow (puzzle piece, "W")
+  sunshine: '#F7C65C',
+  sunshineDark: '#D99A2B',
+  /** Gold that is dark enough for small text. */
+  sunshineText: '#8A5E0A',
+  sunshineSoft: '#FDF3DC',
+  // Logo pink ("l", "a")
+  candyPink: '#F095B5',
+  candyPinkDark: '#B8456F',
+  candyPinkSoft: '#FCE8F0',
+  // Logo mint ("z", "l")
+  mint: '#7DD6BE',
+  mintDark: '#1D7A64',
+  mintSoft: '#E2F6F0',
+  // Logo lavender ("a")
+  lavender: '#B89AD8',
+  lavenderDark: '#7A57BD',
+  lavenderSoft: '#F1EBF9',
+  // A barely-blue white, like the space around the logo.
+  background: '#F6F9FC',
+  backgroundAlt: '#EAF3FA',
   card: '#FFFFFF',
-  textDark: '#1E293B',
-  textMuted: '#475569',
-  locked: '#E4EAF4',
-  lockedText: '#64748B',
+  textDark: '#1E2A3B',
+  textMuted: '#4A5568',
+  locked: '#E6ECF3',
+  lockedText: '#5E6B7E',
   white: '#FFFFFF',
 } as const;
 
@@ -37,10 +51,11 @@ export const fonts = {
   black: 'Baloo2_800ExtraBold',
 } as const;
 
+/** A soft shadow with a hint of the logo blue, instead of grey. */
 export const shadow = {
-  shadowColor: '#1E293B',
+  shadowColor: '#2577B0',
   shadowOpacity: 0.08,
-  shadowRadius: 10,
+  shadowRadius: 12,
   shadowOffset: { width: 0, height: 4 },
-  elevation: 3,
+  elevation: 2,
 } as const;

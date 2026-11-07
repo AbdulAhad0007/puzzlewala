@@ -5,12 +5,12 @@ import { Header, Screen, Segmented } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
 import { levelState, NUMBER_RANGES, numberPuzzles, solvedCount } from '../data/puzzles';
 import { useT } from '../hooks/useT';
-import type { RootProps } from '../navigation/types';
+import type { BrowseProps } from '../navigation/types';
 import { spacing } from '../theme/colors';
 
 type RangeKey = (typeof NUMBER_RANGES)[number]['key'];
 
-export function NumbersCategoryScreen({ navigation }: RootProps<'Numbers'>) {
+export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
   const t = useT();
   const { solved } = useActiveProfile();
   const [rangeKey, setRangeKey] = useState<RangeKey>('1-10');
@@ -18,7 +18,7 @@ export function NumbersCategoryScreen({ navigation }: RootProps<'Numbers'>) {
   const puzzles = numberPuzzles.slice(range.from - 1, range.to);
 
   return (
-    <Screen>
+    <Screen edges={['top', 'left', 'right']}>
       <Header title={t('numberTitle')} sub={`${solvedCount('numbers', solved)}/100 ${t('solved')}`} onBack={navigation.goBack} />
       <Segmented<RangeKey>
         options={NUMBER_RANGES.map((r) => ({ value: r.key, label: r.key }))}

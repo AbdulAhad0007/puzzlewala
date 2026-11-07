@@ -6,6 +6,16 @@ import packageJson from '../../package.json';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The PuzzleWala website. Its pages are the app's legal documents. */
+export const WEBSITE_URL = (process.env.EXPO_PUBLIC_WEBSITE_URL || 'https://puzzlewala-web.vercel.app').replace(/\/$/, '');
+
+export const LEGAL_PAGES = {
+  privacy: `${WEBSITE_URL}/privacy-policy`,
+  terms: `${WEBSITE_URL}/terms`,
+  childSafety: `${WEBSITE_URL}/child-safety`,
+  deleteData: `${WEBSITE_URL}/delete-data`,
+} as const;
+
 /** Local rows use this when no game UUID is configured; they are adopted once one is. */
 export const LOCAL_GAME_ID = '00000000-0000-0000-0000-000000000000';
 

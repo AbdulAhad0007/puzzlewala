@@ -4,14 +4,14 @@ import { Header, Screen } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
 import { alphabetPuzzles, levelState, solvedCount } from '../data/puzzles';
 import { useT } from '../hooks/useT';
-import type { RootProps } from '../navigation/types';
+import type { BrowseProps } from '../navigation/types';
 import { spacing } from '../theme/colors';
 
-export function AlphabetLevelsScreen({ navigation }: RootProps<'AlphabetLevels'>) {
+export function AlphabetLevelsScreen({ navigation }: BrowseProps<'AlphabetLevels'>) {
   const t = useT();
   const { solved } = useActiveProfile();
   return (
-    <Screen>
+    <Screen edges={['top', 'left', 'right']}>
       <Header title={t('alphabetTitle')} sub={`${solvedCount('alphabet', solved)}/26 ${t('solved')}`} onBack={navigation.goBack} />
       <View style={styles.grid}>
         {alphabetPuzzles.map((p) => (
