@@ -16,7 +16,11 @@ export function AdBanner() {
         unitId={AD_UNITS.banner}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
         requestOptions={CHILD_SAFE_REQUEST}
-        onAdFailedToLoad={() => setFailed(true)}
+        onAdLoaded={() => console.log('[Ads] banner loaded')}
+        onAdFailedToLoad={(error) => {
+          console.warn('[Ads] banner failed:', error);
+          setFailed(true);
+        }}
       />
     </View>
   );

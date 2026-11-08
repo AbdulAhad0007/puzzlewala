@@ -1,15 +1,19 @@
-import { TurboModuleRegistry } from 'react-native';
-
 type AdsLib = typeof import('react-native-google-mobile-ads');
 
 /**
  * AdMob is native code, so it only exists in a development or store build, not in Expo Go.
- * The library throws as soon as it is imported without it, so it is loaded only when present.
+ * The library throws as soon as it is imported without it, so the import is guarded.
  */
-export const adsAvailable = TurboModuleRegistry.get('RNGoogleMobileAdsModule') != null;
+let loaded: AdsLib | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  loaded = require('react-native-google-mobile-ads') as AdsLib;
+} catch (error) {
+  console.warn('[Ads] AdMob native module unavailable:', error);
+}
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-export const adsLib: AdsLib | null = adsAvailable ? (require('react-native-google-mobile-ads') as AdsLib) : null;
+export const adsLib = loaded;
+export const adsAvailable = adsLib !== null;
 
 /**
  * Ad unit ids. Real ids come from EXPO_PUBLIC_ADMOB_* in .env (see .env.example).
@@ -45,7 +49,8 @@ function setupInterstitial() {
       interstitialReady = false;
       interstitialAdInstance?.load();
     });
-    interstitialAdInstance.addAdEventListener(AdEventType.ERROR, () => {
+    interstitialAdInstance.addAdEventListener(AdEventType.ERROR, (error: unknown) => {
+      console.warn('[Ads] interstitial failed:', error);
       interstitialReady = false;
       // No fill or no network: try again a little later, so one failure doesn't end ads for the session.
       setTimeout(() => interstitialAdInstance?.load(), 60_000);
@@ -67,9 +72,10 @@ export function initAds() {
     })
     .then(() => mobileAds().initialize())
     .then(() => {
+      console.log('[Ads] started. banner:', AD_UNITS.banner, 'interstitial:', AD_UNITS.interstitial);
       setupInterstitial();
     })
-    .catch((e) => console.warn('Ads could not start:', e));
+    .catch((e) => console.warn('[Ads] could not start:', e));
   return started;
 }
 
