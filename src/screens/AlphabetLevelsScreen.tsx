@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { AdBanner } from '../components/AdBanner';
 import { LevelTile } from '../components/LevelTile';
 import { Header, Screen } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
@@ -26,6 +27,7 @@ export function AlphabetLevelsScreen({ navigation }: BrowseProps<'AlphabetLevels
           />
         ))}
       </View>
+      <AdBanner />
     </Screen>
   );
 }

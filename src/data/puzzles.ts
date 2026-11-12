@@ -59,7 +59,7 @@ export const numberPuzzles: Puzzle[] = Array.from({ length: 100 }, (_, i) => {
   const name = n > 1 && word === 'Sun' ? 'Suns' : word;
   return {
     id: `numbers-${n}`, setId: 'numbers', title: `${n} ${name}`, short: String(n), emoji,
-    emojiCount: Math.min(n, 10), glyph: String(n), speak: `${n} ${name}`, lang: 'en-IN', art: artFor(i),
+    emojiCount: n, glyph: String(n), speak: `${n} ${name}`, lang: 'en-IN', art: artFor(i),
   };
 });
 

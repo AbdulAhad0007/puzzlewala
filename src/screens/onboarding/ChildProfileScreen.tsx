@@ -1,3 +1,4 @@
+import { AdBanner } from '../../components/AdBanner';
 import { ChildProfileForm } from '../../components/ChildProfileForm';
 import { Header, Screen } from '../../components/ui';
 import { useAppStore } from '../../context/useAppStore';
@@ -34,6 +35,7 @@ export function ChildProfileScreen({ navigation, route }: RootProps<'ChildProfil
           }
         }}
       />
+      <AdBanner />
     </Screen>
   );
 }

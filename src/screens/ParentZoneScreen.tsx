@@ -5,6 +5,7 @@ import { AppState, Linking, Modal, StyleSheet, Text, View } from 'react-native';
 import {
   isDeviceLockAvailable, isLockAllowed, removeLockPermission, requestLockPermission,
 } from '../../modules/device-lock';
+import { AdBanner } from '../components/AdBanner';
 import { BigButton, Card, Header, Screen, Segmented, Tap, ToggleRow, Txt } from '../components/ui';
 import { dateKey, useActiveProfile, useAppStore, type Language, type PlayLimit } from '../context/useAppStore';
 import { avatarEmoji } from '../data/avatars';
@@ -275,6 +276,7 @@ export function ParentZoneScreen() {
           });
         }}
       />
+      <AdBanner />
     </Screen>
   );
 }

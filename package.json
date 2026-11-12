@@ -1,6 +1,6 @@
 {
   "name": "puzzlewala",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/baloo-2": "^0.4.2",

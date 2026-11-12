@@ -1,22 +1,24 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AD_UNITS, adsLib, CHILD_SAFE_REQUEST } from '../services/ads';
 
 /**
- * A child-safe banner. Place it on browsing screens only, never during a puzzle, where a
- * dragging finger could tap it by accident. Takes no space if no ad loads, or in Expo Go.
+ * Child-safe adaptive banner ad. Mandatory across browsing and gameplay pages.
+ * Adapts width to screen size, rated G, with non-personalized ad requests for family safety.
  */
-export function AdBanner() {
+export function AdBanner({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   const [failed, setFailed] = useState(false);
-  if (!adsLib || failed) return null;
+  if (!adsLib || !AD_UNITS.banner || failed) return null;
   const { BannerAd, BannerAdSize } = adsLib;
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, style]}>
       <BannerAd
         unitId={AD_UNITS.banner}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
         requestOptions={CHILD_SAFE_REQUEST}
-        onAdLoaded={() => console.log('[Ads] banner loaded')}
+        onAdLoaded={() => {
+          setFailed(false);
+        }}
         onAdFailedToLoad={(error) => {
           console.warn('[Ads] banner failed:', error);
           setFailed(true);

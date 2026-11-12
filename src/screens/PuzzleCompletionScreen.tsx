@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
+import { AdBanner } from '../components/AdBanner';
 import { Confetti } from '../components/Confetti';
 import { PuzzleArt } from '../components/PuzzleArt';
 import { BigButton, Chip, Tap, Txt } from '../components/ui';
@@ -12,7 +13,7 @@ import { BADGES, getPuzzle, nextPuzzleInSet, type Puzzle } from '../data/puzzles
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { RootProps } from '../navigation/types';
-import { maybeShowInterstitial } from '../services/ads';
+import { showInterstitialAd } from '../services/ads';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
 
@@ -48,6 +49,7 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
   const hindi = useAppStore((s) => s.language) === 'hi';
   const badge = BADGES.find((b) => b.id === badgeId);
   const { name } = useActiveProfile();
+  const adShownRef = useRef(false);
 
   useEffect(() => {
     SoundService.play('victory');
@@ -57,6 +59,52 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
     // Celebrate once on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // When a new badge is unlocked, show the ad after a brief delay so the child sees the badge celebration
+  useEffect(() => {
+    if (badgeId) {
+      const timer = setTimeout(() => {
+        if (!adShownRef.current) {
+          adShownRef.current = true;
+          void showInterstitialAd({ badgeUnlocked: true });
+        }
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [badgeId]);
+
+  // Intercept hardware back to show ad after level completion
+  useEffect(() => {
+    const backAction = () => {
+      void (async () => {
+        if (!adShownRef.current) {
+          adShownRef.current = true;
+          await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
+        }
+        navigation.goBack();
+      })();
+      return true;
+    };
+    const handler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => handler.remove();
+  }, [badgeId, navigation]);
+
+  const handleNext = async () => {
+    if (!adShownRef.current) {
+      adShownRef.current = true;
+      await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
+    }
+    if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
+    else navigation.goBack();
+  };
+
+  const handlePlayAgain = async () => {
+    if (!adShownRef.current) {
+      adShownRef.current = true;
+      await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
+    }
+    navigation.replace('PuzzleGameplay', { puzzleId, fresh: true });
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -90,21 +138,15 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
           height={72}
           size={22}
           style={styles.cta}
-          onPress={() => {
-            maybeShowInterstitial();
-            if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
-            else navigation.goBack();
-          }}
+          onPress={handleNext}
         />
         <BigButton
           label={t('playAgain')}
           variant="blue"
           style={styles.cta}
-          onPress={() => {
-            maybeShowInterstitial();
-            navigation.replace('PuzzleGameplay', { puzzleId, fresh: true });
-          }}
+          onPress={handlePlayAgain}
         />
+        <AdBanner />
       </ScrollView>
       <Confetti />
     </SafeAreaView>

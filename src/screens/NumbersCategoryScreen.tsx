@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AdBanner } from '../components/AdBanner';
 import { LevelTile } from '../components/LevelTile';
 import { Header, Screen, Segmented } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
@@ -38,6 +39,7 @@ export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
           />
         ))}
       </View>
+      <AdBanner />
     </Screen>
   );
 }

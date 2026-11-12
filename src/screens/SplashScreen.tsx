@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInUp, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AdBanner } from '../components/AdBanner';
 import { Tap, Txt } from '../components/ui';
 import { useAppStore } from '../context/useAppStore';
 import { useT } from '../hooks/useT';
@@ -46,6 +47,7 @@ export function SplashScreen({ navigation }: RootProps<'Splash'>) {
           <Txt weight="black" size={22}>{t('play')}</Txt>
         </Animated.View>
       </View>
+      <AdBanner />
     </SafeAreaView>
   );
 }

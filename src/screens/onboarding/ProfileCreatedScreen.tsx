@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AdBanner } from '../../components/AdBanner';
 import { Confetti } from '../../components/Confetti';
 import { BigButton, Txt } from '../../components/ui';
 import { useAppStore } from '../../context/useAppStore';
@@ -40,6 +41,7 @@ export function ProfileCreatedScreen({ navigation, route }: RootProps<'ProfileCr
             navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
           }}
         />
+        <AdBanner />
       </View>
       <Confetti />
     </SafeAreaView>

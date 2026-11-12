@@ -5,9 +5,14 @@ import { colors, fonts } from '../theme/colors';
 
 /** Lays out n emoji in tidy rows that fill the free area. */
 function emojiGrid(count: number, w: number, top: number, h: number) {
-  const perRow = count <= 1 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5;
+  const fit = (cols: number) => Math.min(w / (cols + 0.35), h / (Math.ceil(count / cols) + 0.2));
+  let perRow = count <= 1 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5;
+  if (count > 10) {
+    // Bigger counts: pick the column count that gives the largest emoji in the free area.
+    for (let cols = 1; cols <= count; cols++) if (fit(cols) > fit(perRow)) perRow = cols;
+  }
   const rows = Math.ceil(count / perRow);
-  const size = Math.min(w / (perRow + 0.35), h / (rows + 0.2));
+  const size = fit(perRow);
   const items: { x: number; y: number }[] = [];
   for (let i = 0; i < count; i++) {
     const row = Math.floor(i / perRow);
@@ -29,8 +34,9 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId }: {
   puzzle: Puzzle; w: number; h: number; gradientId: string;
 }) {
   const glyph = puzzle.glyph;
-  const wide = (glyph?.length ?? 0) > 2;
-  const glyphSize = Math.min(wide ? w / (glyph!.length * 0.72) : h * 0.3, h * 0.3);
+  // Long glyphs, and pictures with many emoji, put the glyph in a band on top so it never covers them.
+  const wide = (glyph?.length ?? 0) > 2 || (!!glyph && puzzle.emojiCount > 10);
+  const glyphSize = Math.min(w / (glyph ? glyph.length * 0.72 : 1), h * (wide ? 0.22 : 0.3));
   const top = glyph ? (wide ? glyphSize * 1.2 : 0) : 0;
   const { size, items } = emojiGrid(puzzle.emojiCount, w * (glyph && !wide ? 0.92 : 1), top, h - top);
   return (

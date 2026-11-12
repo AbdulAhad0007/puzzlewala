@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AdBanner } from '../components/AdBanner';
 import { JigsawBoard } from '../components/JigsawBoard';
 import { Mascot } from '../components/Mascot';
 import { RoundButton, Tap, Txt } from '../components/ui';
@@ -130,6 +131,7 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
           </Tap>
         )}
       />
+      <AdBanner style={{ marginVertical: 4 }} />
     </SafeAreaView>
   );
 }
