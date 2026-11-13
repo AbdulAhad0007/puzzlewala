@@ -15,12 +15,28 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ljwlqapeuonpsrwbvuwa.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_C7p_FJj566qaNwDtk0ALoA_NQblcW9y",
+        "EXPO_PUBLIC_GAME_UUID": "58ba888d-0743-42ac-8089-5e53abb1bcab",
+        "EXPO_PUBLIC_ADMOB_APP_ID": "ca-app-pub-1204260790574421~5019523733",
+        "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-1204260790574421/7436757330",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-1204260790574421/6303639060"
       }
     },
     "production": {
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://ljwlqapeuonpsrwbvuwa.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_C7p_FJj566qaNwDtk0ALoA_NQblcW9y",
+        "EXPO_PUBLIC_GAME_UUID": "58ba888d-0743-42ac-8089-5e53abb1bcab",
+        "EXPO_PUBLIC_ADMOB_APP_ID": "ca-app-pub-1204260790574421~5019523733",
+        "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-1204260790574421/7436757330",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-1204260790574421/6303639060"
       }
     }
   },

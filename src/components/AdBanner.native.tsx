@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AD_UNITS, adsLib, CHILD_SAFE_REQUEST } from '../services/ads';
 
@@ -8,6 +8,14 @@ import { AD_UNITS, adsLib, CHILD_SAFE_REQUEST } from '../services/ads';
  */
 export function AdBanner({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   const [failed, setFailed] = useState(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
+  }, []);
+
   if (!adsLib || !AD_UNITS.banner || failed) return null;
   const { BannerAd, BannerAdSize } = adsLib;
   return (
@@ -22,6 +30,11 @@ export function AdBanner({ style }: { style?: StyleProp<ViewStyle> } = {}) {
         onAdFailedToLoad={(error) => {
           console.warn('[Ads] banner failed:', error);
           setFailed(true);
+          // Retry loading after 20 seconds so a temporary network hiccup does not kill the banner permanently
+          if (retryTimer.current) clearTimeout(retryTimer.current);
+          retryTimer.current = setTimeout(() => {
+            setFailed(false);
+          }, 20_000);
         }}
       />
     </View>

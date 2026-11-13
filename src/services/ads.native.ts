@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 type AdsLib = typeof import('react-native-google-mobile-ads');
 
 /**
@@ -18,13 +20,23 @@ export const adsAvailable = adsLib !== null;
 /**
  * Ad unit ids. Real ids come from EXPO_PUBLIC_ADMOB_* in .env (see .env.example).
  * In development, Google's official test ad units are used so test impressions never flag the account.
+ * On iOS, if no dedicated iOS unit id is supplied, Google's official iOS test units are used.
  */
 const real = (id: string | undefined) => (!__DEV__ && id ? id : undefined);
 
+const isIOS = Platform.OS === 'ios';
+const rawBannerId = isIOS
+  ? process.env.EXPO_PUBLIC_ADMOB_IOS_BANNER_ID ?? process.env.EXPO_PUBLIC_ADMOB_BANNER_ID
+  : process.env.EXPO_PUBLIC_ADMOB_BANNER_ID;
+
+const rawInterstitialId = isIOS
+  ? process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_ID ?? process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID
+  : process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID;
+
 export const AD_UNITS = {
-  banner: real(process.env.EXPO_PUBLIC_ADMOB_BANNER_ID) ?? adsLib?.TestIds.ADAPTIVE_BANNER ?? '',
+  banner: real(rawBannerId) ?? adsLib?.TestIds.ADAPTIVE_BANNER ?? '',
   interstitial:
-    real(process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID) ??
+    real(rawInterstitialId) ??
     adsLib?.TestIds.INTERSTITIAL_VIDEO ??
     adsLib?.TestIds.INTERSTITIAL ??
     '',
@@ -121,7 +133,15 @@ export function initAds() {
  * Resolves when the ad is closed by the user, or safely falls back if the ad is not ready / failed.
  */
 export async function showInterstitialAd(_options?: { badgeUnlocked?: boolean }): Promise<boolean> {
-  if (!adsLib || !interstitialAdInstance) {
+  if (!adsLib) {
+    return false;
+  }
+
+  if (!interstitialAdInstance) {
+    preloadInterstitial();
+  }
+
+  if (!interstitialAdInstance) {
     return false;
   }
 
