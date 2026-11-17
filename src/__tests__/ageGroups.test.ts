@@ -3,6 +3,7 @@ import {
   ageGroupConfig, configFor, easyBoardFor, easyStageFor, EASY_PUZZLE_PROGRESSION, gameModeFor, listenStars,
   missingPiecesFor, NUMBER_IMAGE_LEVEL_MAX, NUMBER_LEVEL_MAX, numberPresentationFor,
 } from '../config/ageGroups';
+import { gameConfig } from '../constants/gameConfig';
 import { useAppStore } from '../context/useAppStore';
 import { getPuzzle, nextPuzzleInSet, NUMBER_RANGES, numberPuzzles, puzzleIcon, SETS } from '../data/puzzles';
 import { AD_PROBE_URLS, classifyAdReachability, CONTROL_URLS, detectAdBlock, type Fetcher } from '../services/adBlockDetector';
@@ -237,7 +238,7 @@ describe('existing users keep working', () => {
     );
     await db.run(
       'INSERT INTO progress (child_id, game_id, category, level_id, completed, stars, attempts, updated_at) VALUES (?, ?, ?, ?, 1, 3, 1, ?)',
-      'c1', '00000000-0000-0000-0000-000000000000', 'numbers', 'numbers-42', '2026-01-01T00:00:00Z',
+      'c1', gameConfig.gameId, 'numbers', 'numbers-42', '2026-01-01T00:00:00Z',
     );
     expect((await listProfiles())[0].ageGroup).toBe('2-4');
     useAppStore.setState({ profiles: {}, activeProfileId: null, daily: {} });
