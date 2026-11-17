@@ -1,3 +1,5 @@
+import { NUMBER_LEVEL_MAX, numberPresentationFor, type NumberPresentation } from '../config/ageGroups';
+
 export type SetId =
   | 'alphabet' | 'numbers' | 'animals' | 'fruits' | 'shapes' | 'colors' | 'words' | 'hindi'
   | 'vyanjan' | 'vehicles' | 'vegetables' | 'birds' | 'sea';
@@ -22,7 +24,12 @@ export interface Puzzle {
   lang: SpeechLang;
   /** Artwork background gradient. */
   art: [string, string];
+  /** 'number' shows the numeral only, with no picture (number levels 31+). Default 'image'. */
+  presentation?: NumberPresentation;
 }
+
+/** The icon for tiles and cards: the picture, or the numeral for number-only levels. */
+export const puzzleIcon = (p: Puzzle) => (p.presentation === 'number' ? (p.glyph ?? p.short) : p.emoji);
 
 const ART: [string, string][] = [
   ['#C7E5F7', '#EEF7FD'], ['#FBE3AE', '#FEF7E6'], ['#F8D2E0', '#FDF0F5'],
@@ -53,14 +60,20 @@ const COUNTING: [string, string][] = [
   ['Apples', '🍎'], ['Fish', '🐟'], ['Cars', '🚗'], ['Stars', '⭐'], ['Ducks', '🦆'],
 ];
 
-export const numberPuzzles: Puzzle[] = Array.from({ length: 100 }, (_, i) => {
+/**
+ * Number levels 1–1000. Levels 1–30 count pictures ("5 Ducks"); from level 31 the level shows
+ * the number only, with no image, see numberPresentationFor. Level ids never change, so saved
+ * progress for numbers-1 … numbers-100 carries over.
+ */
+export const numberPuzzles: Puzzle[] = Array.from({ length: NUMBER_LEVEL_MAX }, (_, i) => {
   const n = i + 1;
+  const base = { id: `numbers-${n}`, setId: 'numbers' as const, short: String(n), glyph: String(n), lang: 'en-IN' as const, art: artFor(i) };
+  if (numberPresentationFor(n) === 'number') {
+    return { ...base, title: String(n), emoji: '', emojiCount: 0, speak: String(n), presentation: 'number' as const };
+  }
   const [word, emoji] = COUNTING[i % COUNTING.length];
   const name = n > 1 && word === 'Sun' ? 'Suns' : word;
-  return {
-    id: `numbers-${n}`, setId: 'numbers', title: `${n} ${name}`, short: String(n), emoji,
-    emojiCount: n, glyph: String(n), speak: `${n} ${name}`, lang: 'en-IN', art: artFor(i),
-  };
+  return { ...base, title: `${n} ${name}`, emoji, emojiCount: n, speak: `${n} ${name}`, presentation: 'image' as const };
 });
 
 const named = (setId: SetId, rows: [string, string][]): Puzzle[] =>
@@ -171,12 +184,15 @@ export function setEnabled(id: SetId, c: { phonics: boolean; hindi: boolean; cou
   return true;
 }
 
-export const NUMBER_RANGES = [
-  { key: '1-10', from: 1, to: 10 },
-  { key: '11-20', from: 11, to: 20 },
-  { key: '21-50', from: 21, to: 50 },
+/** Level ranges on the Numbers screen: tens up to 50, then hundreds up to 1000. */
+export const NUMBER_RANGES: { key: string; from: number; to: number }[] = [
+  ...[1, 11, 21, 31, 41].map((from) => ({ key: `${from}-${from + 9}`, from, to: from + 9 })),
   { key: '51-100', from: 51, to: 100 },
-] as const;
+  ...Array.from({ length: (NUMBER_LEVEL_MAX - 100) / 100 }, (_, i) => {
+    const from = 101 + i * 100;
+    return { key: `${from}-${from + 99}`, from, to: from + 99 };
+  }),
+];
 
 const BY_ID = new Map(Object.values(SETS).flatMap((s) => s.puzzles).map((p) => [p.id, p]));
 

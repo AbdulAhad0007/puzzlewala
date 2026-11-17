@@ -1,7 +1,7 @@
 import { gameConfig, LOCAL_GAME_ID } from '../constants/gameConfig';
 import type { GameProgressRow, GameRewardRow, GameSessionRow, GameSettingsRow, ChildProfileRow } from '../types/database';
 import { DEFAULT_SETTINGS, type GameSettings } from '../types/game';
-import type { AgeGroup, ChildProfileInput, ChildProfileRecord, Gender } from '../types/profile';
+import { normalizeAgeGroup, type ChildProfileInput, type ChildProfileRecord, type Gender } from '../types/profile';
 import type { PuzzleSessionData } from '../types/progress';
 import { newDisplayId, newUuid } from '../utils/ids';
 import { getDb, type SqlOps } from './storage/localDatabase';
@@ -29,7 +29,8 @@ const toProfile = (r: LocalProfileRow): ChildProfileRecord => ({
   nickname: r.nickname,
   gender: r.gender as Gender | null,
   dateOfBirth: r.date_of_birth,
-  ageGroup: r.age_group as AgeGroup | null,
+  // Legacy '3-4' / '5-6' rows are read as the new groups, so old profiles keep working.
+  ageGroup: normalizeAgeGroup(r.age_group),
   avatarId: r.avatar_id,
   createdAt: r.created_at,
   updatedAt: r.updated_at,

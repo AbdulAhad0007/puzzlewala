@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isCloudConfigured } from '../constants/gameConfig';
+import { FIRST_SOLVE_COINS_VALUE, REPLAY_COINS_VALUE } from '../constants/rewards';
 import { earnedBadgeIds, getPuzzle, type SolvedMap } from '../data/puzzles';
 import * as repo from '../services/gameRepository';
 import { SoundService } from '../services/SoundService';
@@ -37,8 +38,8 @@ export interface CompletionResult { stars: number; coins: number; newBadgeId?: s
 
 export const QUEST_GOAL = 3;
 export const QUEST_REWARD = 30;
-export const FIRST_SOLVE_COINS = 50;
-export const REPLAY_COINS = 10;
+export const FIRST_SOLVE_COINS = FIRST_SOLVE_COINS_VALUE;
+export const REPLAY_COINS = REPLAY_COINS_VALUE;
 export const BONUS_MINUTES = 15;
 
 const PULL_WAIT_MS = 3000;
@@ -52,9 +53,9 @@ const dayOf = (p: DailyState, date: string) => (p.today.date === date ? p.today 
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
-/** Age group sets puzzle difficulty, see difficultyFor. */
+/** Age group sets the game mode (config/ageGroups.ts); the tier is kept for older callers. */
 export const tierForAgeGroup = (group: AgeGroup | null): AgeTier =>
-  group === '3-4' ? 3 : group === '5-6' ? 5 : 4;
+  group === '2-4' ? 3 : group === '5-7' ? 5 : 4;
 
 const EMPTY_PROFILE: Profile = {
   id: '', displayId: '', name: '', gender: null, ageGroup: null, avatarId: null, ageTier: 4,

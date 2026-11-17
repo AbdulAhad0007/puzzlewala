@@ -34,6 +34,33 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId }: {
   puzzle: Puzzle; w: number; h: number; gradientId: string;
 }) {
   const glyph = puzzle.glyph;
+  if (puzzle.presentation === 'number' && glyph) {
+    // Number-only levels (31+): one big numeral, no picture.
+    const numeralSize = Math.min(w / (glyph.length * 0.62 + 0.3), h * 0.62);
+    return (
+      <G>
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={puzzle.art[0]} />
+            <Stop offset="1" stopColor={puzzle.art[1]} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={h} fill={`url(#${gradientId})`} />
+        <SvgText
+          x={w / 2}
+          y={h / 2 + numeralSize * 0.36}
+          fontSize={numeralSize}
+          fontFamily={fonts.black}
+          textAnchor="middle"
+          fill={colors.textDark}
+          stroke={colors.white}
+          strokeWidth={Math.max(2, numeralSize * 0.04)}
+        >
+          {glyph}
+        </SvgText>
+      </G>
+    );
+  }
   // Long glyphs, and pictures with many emoji, put the glyph in a band on top so it never covers them.
   const wide = (glyph?.length ?? 0) > 2 || (!!glyph && puzzle.emojiCount > 10);
   const glyphSize = Math.min(w / (glyph ? glyph.length * 0.72 : 1), h * (wide ? 0.22 : 0.3));

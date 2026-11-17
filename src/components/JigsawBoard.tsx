@@ -5,7 +5,7 @@ import type { Puzzle } from '../data/puzzles';
 import { SoundService } from '../services/SoundService';
 import { colors, radii } from '../theme/colors';
 import {
-  computeLayout, MARGIN_RATIO, makePieces, piecePath, shuffledOrder, slotCenter, trayCenter, type Grid,
+  computeLayout, MARGIN_RATIO, makePieces, piecePath, shuffledOrder, slotCenter, SNAP_THRESHOLD, trayCenter, type Grid,
 } from '../utils/jigsaw';
 import { DraggablePiece } from './DraggablePiece';
 import { PuzzleArt } from './PuzzleArt';
@@ -24,12 +24,18 @@ interface Props {
   hint: ReactNode;
   /** Mistakes already made, when resuming a saved puzzle. */
   initialMisses?: number;
+  /** Drop tolerance in px. Defaults to the original SNAP_THRESHOLD. */
+  snapThreshold?: number;
+  /** How visible the picture is on the empty board. Defaults to the original 0.14. */
+  ghostOpacity?: number;
   onProgress: (placed: number[], total: number, misses: number) => void;
   onMiss: () => void;
   onComplete: (misses: number) => void;
 }
 
-export function JigsawBoard({ puzzle, grid, prefilled, initialMisses = 0, showClue, hint, onProgress, onMiss, onComplete }: Props) {
+export function JigsawBoard({
+  puzzle, grid, prefilled, initialMisses = 0, snapThreshold = SNAP_THRESHOLD, ghostOpacity = 0.14, showClue, hint, onProgress, onMiss, onComplete,
+}: Props) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [placed, setPlaced] = useState<ReadonlySet<number>>(() => new Set(prefilled));
   const misses = useRef(initialMisses);
@@ -93,7 +99,7 @@ export function JigsawBoard({ puzzle, grid, prefilled, initialMisses = 0, showCl
             }]}
           >
             <Svg width={layout.boardW} height={layout.boardH}>
-              <G opacity={showClue ? 0.6 : 0.14}>
+              <G opacity={showClue ? 0.6 : ghostOpacity}>
                 <PuzzleArt puzzle={puzzle} w={layout.boardW} h={layout.boardH} gradientId="ghost" />
               </G>
               {pieces.map((p) => (
@@ -125,6 +131,7 @@ export function JigsawBoard({ puzzle, grid, prefilled, initialMisses = 0, showCl
                 target={target}
                 home={trayIndex >= 0 ? trayCenter(trayIndex, loose.length, size.w, layout) : target}
                 trayScale={trayScale}
+                snapThreshold={snapThreshold}
                 placed={placed.has(p.id)}
                 onLift={handleLift}
                 onPlaced={handlePlaced}

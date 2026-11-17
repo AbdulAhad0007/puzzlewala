@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import type { LevelState, Puzzle } from '../data/puzzles';
+import { puzzleIcon, type LevelState, type Puzzle } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { colors, radii, shadow } from '../theme/colors';
 import { Stars, Tap, Txt } from './ui';
@@ -42,7 +42,7 @@ export function LevelTile({ puzzle, state, stars, caption, onPlay, style }: {
           <View style={styles.check}><Feather name="check" size={14} color={colors.white} /></View>
         ) : null}
         {locked ? <View style={styles.check2}><Feather name="lock" size={13} color={colors.lockedText} /></View> : null}
-        <Text style={[styles.emoji, locked && styles.silhouette]}>{puzzle.emoji}</Text>
+        <Text style={[styles.emoji, puzzle.presentation === 'number' && styles.numeral, locked && styles.silhouette]}>{puzzleIcon(puzzle)}</Text>
         <Txt weight="black" size={caption.length > 3 ? 16 : 20} numberOfLines={1} adjustsFontSizeToFit
           color={locked ? colors.lockedText : colors.textDark}>
           {caption}
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
   },
   check2: { position: 'absolute', top: 8, right: 8 },
   emoji: { fontSize: 34, lineHeight: 44 },
+  numeral: { fontWeight: '800', color: colors.textDark },
   silhouette: { opacity: 0.28 },
   foot: { height: 24, alignItems: 'center', justifyContent: 'center' },
   play: { backgroundColor: colors.white, borderRadius: radii.full, paddingHorizontal: 10 },

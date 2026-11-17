@@ -125,7 +125,7 @@ describe('math gate', () => {
 describe('puzzle data', () => {
   it('has the promised counts and unique ids', () => {
     expect(alphabetPuzzles).toHaveLength(26);
-    expect(numberPuzzles).toHaveLength(100);
+    expect(numberPuzzles).toHaveLength(1000);
     const pictures = ['animals', 'fruits', 'shapes', 'colors'] as const;
     expect(pictures.reduce((sum, id) => sum + SETS[id].puzzles.length, 0)).toBe(40);
     const all = Object.values(SETS).flatMap((s) => s.puzzles.map((p) => p.id));

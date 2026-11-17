@@ -1,6 +1,24 @@
 # PuzzleWala
 
-*Khelo, Jodo, Seekho!* An Android jigsaw learning game for children aged 3–6, built with Expo, on a Supabase backend shared by multiple games.
+*Khelo, Jodo, Seekho!* An Android learning game for children aged 2–7, built with Expo, on a Supabase backend shared by multiple games.
+
+## Age groups
+
+Each child profile has an age group, which picks the game mode. All modes share the same levels, progress, coins and badges. Everything tunable is in `src/config/ageGroups.ts`.
+
+| Age | Mode | Gameplay |
+| --- | --- | --- |
+| 2–4 | Listen & Learn | Hear "A for Apple", tap the right one of two pictures. No puzzle pieces |
+| 4–5 | Easy Puzzle | Big pieces; 1 missing piece (levels 1–10), 1–2 (11–20), 2 (21–30), then slowly more (`EASY_PUZZLE_PROGRESSION`) |
+| 5–7 | Advanced Puzzle | The original jigsaw, unchanged |
+
+Number levels run 1–1000 for every age group. Levels 1–30 count pictures; from level 31 they show the number only (`numberPresentationFor`).
+
+Profiles saved with the old groups (`3-4`, `5-6`) are read as `2-4` and `5-7`. Apply the migration `20261117000001_three_age_groups.sql` **before** releasing a build that writes the new values.
+
+## Ads
+
+Banner on every screen, an interstitial after every level (all age groups) and when a badge is unlocked. At launch and on every return to the foreground the app checks for ad blockers (`src/services/adBlockDetector.ts`): if the internet works but AdMob's hosts don't, a full-screen notice covers the app until the blocker is off. Offline is never treated as blocked.
 
 ## Run it
 

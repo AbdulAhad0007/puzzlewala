@@ -13,11 +13,28 @@ import type { RootProps } from '../navigation/types';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
 import { randomBoard, starsForMisses } from '../utils/jigsaw';
+import { configFor, easyBoardFor, type GameMode } from '../config/ageGroups';
+import { levelNumberOf } from '../services/levelContent';
+import { ListenLearnScreen } from './ListenLearnScreen';
 
 const CLUE_MS = 3000;
 
-export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGameplay'>) {
+/**
+ * One route for every level. The child's age group picks the game:
+ *  2–4 → Listen & Learn, 4–5 → easy jigsaw, 5–7 → the original jigsaw, unchanged.
+ */
+export function PuzzleGameplayScreen(props: RootProps<'PuzzleGameplay'>) {
+  const ageGroup = useActiveProfile().ageGroup;
+  // Fixed for the life of this screen, so editing a profile can't swap games mid-level.
+  const [mode] = useState<GameMode>(() => configFor(ageGroup).mode);
+  if (mode === 'listen_and_learn') return <ListenLearnScreen {...props} />;
+  return <JigsawGameplay {...props} mode={mode} />;
+}
+
+function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'> & { mode: Exclude<GameMode, 'listen_and_learn'> }) {
   const t = useT();
+  const easy = mode === 'easy_puzzle';
+  const cfg = configFor(profileAgeFor(mode));
   const { puzzleId } = route.params;
   const puzzle = getPuzzle(puzzleId);
   const profile = useActiveProfile();
@@ -36,17 +53,19 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
         misses: saved.misses,
       };
     }
-    const board = randomBoard();
+    // Ages 4–5 get a few big pieces from the progression table; 5–7 keep the original board.
+    const board = easy ? easyBoardFor(levelNumberOf(puzzle)) : randomBoard();
     return { grid: board.grid, placed: board.prefilled, misses: 0 };
   });
 
   const [progress, setProgress] = useState(0);
-  const [message, setMessage] = useState(t('hintDrag'));
+  const dragHint = easy ? t('easyHint') : t('hintDrag');
+  const [message, setMessage] = useState(dragHint);
   const [showClue, setShowClue] = useState(false);
   const clueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    SoundService.instruct(`${puzzle.speak}. ${t('hintDrag')}`, language === 'hi' ? 'hi-IN' : puzzle.lang);
+    SoundService.instruct(`${puzzle.speak}. ${dragHint}`, language === 'hi' ? 'hi-IN' : puzzle.lang);
     return () => {
       SoundService.stopSpeaking();
       if (clueTimer.current) clearTimeout(clueTimer.current);
@@ -55,16 +74,16 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzleId]);
 
-  const giveClue = () => {
+  const giveClue = useCallback(() => {
     setShowClue(true);
     setMessage(t('hintShown'));
     SoundService.pronounce(t('hintShown'), voiceLang);
     if (clueTimer.current) clearTimeout(clueTimer.current);
     clueTimer.current = setTimeout(() => {
       setShowClue(false);
-      setMessage(t('hintDrag'));
+      setMessage(dragHint);
     }, CLUE_MS);
-  };
+  }, [t, voiceLang, dragHint]);
 
   const onProgress = useCallback((placed: number[], total: number, misses: number) => {
     setProgress(placed.length / total);
@@ -83,7 +102,11 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
     });
   }, [puzzle.setId, puzzleId, savePuzzleSession, start]);
 
-  const onMiss = useCallback(() => setMessage(withName(t('tryAgainNudge'), profile.name)), [t, profile.name]);
+  const onMiss = useCallback(() => {
+    // Younger children get the picture shown straight away after a miss: a hint, never a penalty.
+    if (easy) giveClue();
+    else setMessage(withName(t('tryAgainNudge'), profile.name));
+  }, [easy, giveClue, t, profile.name]);
   const onComplete = useCallback((misses: number) => {
     const result = completePuzzle(puzzleId, starsForMisses(misses));
     navigation.replace('PuzzleCompletion', {
@@ -119,6 +142,8 @@ export function PuzzleGameplayScreen({ navigation, route }: RootProps<'PuzzleGam
         grid={start.grid}
         prefilled={start.placed}
         initialMisses={start.misses}
+        snapThreshold={easy ? cfg.snapThreshold : undefined}
+        ghostOpacity={easy ? cfg.ghostOpacity : undefined}
         showClue={showClue}
         onProgress={onProgress}
         onMiss={onMiss}
@@ -145,3 +170,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, minHeight: 64, ...shadow,
   },
 });
+
+const profileAgeFor = (mode: Exclude<GameMode, 'listen_and_learn'>) => (mode === 'easy_puzzle' ? '4-5' : '5-7');

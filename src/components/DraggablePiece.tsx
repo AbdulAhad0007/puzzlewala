@@ -21,6 +21,8 @@ interface Props {
   target: Point;
   /** Size of a piece while resting in the tray. */
   trayScale: number;
+  /** Drop tolerance in px. */
+  snapThreshold?: number;
   placed: boolean;
   onLift: () => void;
   onPlaced: (id: number) => void;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 export const DraggablePiece = memo(function DraggablePiece({
-  puzzle, piece, grid, cell, home, target, trayScale, placed, onLift, onPlaced, onMissed,
+  puzzle, piece, grid, cell, home, target, trayScale, snapThreshold = SNAP_THRESHOLD, placed, onLift, onPlaced, onMissed,
 }: Props) {
   const margin = cell * MARGIN_RATIO;
   const outer = cell + margin * 2;
@@ -70,7 +72,7 @@ export const DraggablePiece = memo(function DraggablePiece({
     onDeactivate: () => {
       'worklet';
       lifted.value = 0;
-      if (isWithinSnap(x.value - target.x, y.value - target.y, SNAP_THRESHOLD)) {
+      if (isWithinSnap(x.value - target.x, y.value - target.y, snapThreshold)) {
         x.value = withSpring(target.x, SPRING);
         y.value = withSpring(target.y, SPRING);
         scale.value = withSequence(withTiming(1.06, { duration: 90 }), withSpring(1, SPRING));

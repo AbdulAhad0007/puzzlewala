@@ -4,10 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AdBanner } from '../components/AdBanner';
 import { AppLogo } from '../components/AppLogo';
 import { SetCard } from '../components/SetCard';
-import { ProgressBar, Screen, Tap, Txt } from '../components/ui';
+import { Chip, ProgressBar, Screen, Tap, Txt } from '../components/ui';
+import { configFor } from '../config/ageGroups';
 import { dateKey, QUEST_GOAL, useActiveProfile } from '../context/useAppStore';
 import { avatarEmoji } from '../data/avatars';
-import { countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, setEnabled, type SetId } from '../data/puzzles';
+import { countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, puzzleIcon, setEnabled, type SetId } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { BrowseProps } from '../navigation/types';
@@ -17,6 +18,7 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
   const t = useT();
   const profile = useActiveProfile();
   const { solved, curriculum } = profile;
+  const mode = configFor(profile.ageGroup);
 
   const sets = HOME_SETS.filter((id) => setEnabled(id, curriculum));
   // An unfinished puzzle comes first, so the child picks up exactly where they stopped.
@@ -52,13 +54,14 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
         <View style={{ flex: 1 }}>
           <Txt testID="hello" weight="black" size={22} numberOfLines={1} adjustsFontSizeToFit>{withName(t('hello'), profile.name)}</Txt>
           <Txt size={14} color={colors.textMuted} numberOfLines={1} adjustsFontSizeToFit>{withName(t('letsLearn'), profile.name)}</Txt>
+          <Chip label={`${mode.emoji} ${t(`mode.${mode.mode}`)}`} bg={colors.mintSoft} />
         </View>
       </View>
 
       {next ? (
         <Tap testID="resume" accessibilityLabel={`${t('resumeJourney')}: ${next.title}`} onPress={() => navigation.navigate('PuzzleGameplay', { puzzleId: next.id })}>
           <LinearGradient colors={[colors.skyBlueSoft, colors.lavenderSoft]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-            <View style={styles.heroArt}><Text style={styles.heroEmoji}>{next.emoji}</Text></View>
+            <View style={styles.heroArt}><Text style={styles.heroEmoji}>{puzzleIcon(next)}</Text></View>
             <View style={{ flex: 1 }}>
               <Txt weight="bold" size={14} color={colors.textDark}>{t('resumeJourney')}</Txt>
               <Txt weight="black" size={22} color={colors.textDark} numberOfLines={1} adjustsFontSizeToFit>{next.title}</Txt>

@@ -8,6 +8,7 @@ import {
 import { AdBanner } from '../components/AdBanner';
 import { BigButton, Card, Header, Screen, Segmented, Tap, ToggleRow, Txt } from '../components/ui';
 import { dateKey, useActiveProfile, useAppStore, type Language, type PlayLimit } from '../context/useAppStore';
+import { configFor } from '../config/ageGroups';
 import { avatarEmoji } from '../data/avatars';
 import { countStars } from '../data/puzzles';
 import { LEGAL_PAGES } from '../constants/gameConfig';
@@ -103,7 +104,9 @@ export function ParentZoneScreen() {
           <View style={styles.childAvatar}><Text style={styles.childEmoji}>{avatarEmoji(profile.avatarId)}</Text></View>
           <View style={{ flex: 1 }}>
             <Txt weight="black" size={21} numberOfLines={1}>{profile.name}</Txt>
-            <Txt size={14} color={colors.textMuted}>{t('ageGroup')}: {profile.ageGroup?.replace('-', '–')}</Txt>
+            <Txt size={14} color={colors.textMuted}>
+              {t('ageGroup')}: {profile.ageGroup?.replace('-', '–')} · {t(`mode.${configFor(profile.ageGroup).mode}`)}
+            </Txt>
           </View>
           <Tap
             testID="edit-child"
