@@ -61,12 +61,24 @@ export const backendConfig = parseBackendConfig(
   process.env.EXPO_PUBLIC_GAME_UUID,
 );
 
+function detectPlatform(): 'android' | 'ios' | 'web' {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const os = (require('react-native') as typeof import('react-native')).Platform?.OS;
+    if (os === 'ios') return 'ios';
+    if (os === 'web') return 'web';
+  } catch {
+    // Pure Node environment falls back to android.
+  }
+  return 'android';
+}
+
 export const gameConfig = {
   slug: 'puzzlewala',
   /** Prefix of human-readable Child IDs, e.g. PW-7K92X4. */
   displayIdPrefix: 'PW',
   appVersion: packageJson.version,
-  platform: 'android',
+  platform: detectPlatform(),
   /** Every local and remote game-specific query filters by this. */
   gameId: backendConfig?.gameId ?? LOCAL_GAME_ID,
 } as const;

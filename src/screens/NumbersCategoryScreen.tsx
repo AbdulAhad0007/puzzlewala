@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { LevelTile } from '../components/LevelTile';
 import { Header, Screen, Tap, Txt } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
 import { firstOpenPuzzle, levelState, NUMBER_RANGES, numberPuzzles, solvedCount } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import type { BrowseProps } from '../navigation/types';
-import { colors, MIN_TOUCH, radii, spacing } from '../theme/colors';
+import { colors, MIN_TOUCH, radii, shadow, spacing } from '../theme/colors';
 
 /** Opens on the range holding the child's next level, so 1000 levels never mean scrolling. */
 function startingRange(solved: Record<string, number>) {
@@ -18,18 +17,32 @@ function startingRange(solved: Record<string, number>) {
 
 export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
   const t = useT();
-  const { solved } = useActiveProfile();
-  const [rangeKey, setRangeKey] = useState(() => startingRange(solved));
+  const { id: profileId, solved } = useActiveProfile();
+  const [selection, setSelection] = useState<{ profileId: string; key: string }>(() => ({
+    profileId,
+    key: startingRange(solved),
+  }));
+  const rangeKey = selection.profileId === profileId ? selection.key : startingRange(solved);
+
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('HomeMain');
+  };
+
   const range = NUMBER_RANGES.find((r) => r.key === rangeKey) ?? NUMBER_RANGES[0];
   const puzzles = numberPuzzles.slice(range.from - 1, range.to);
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Header
-        title={t('numberTitle')}
-        sub={`${solvedCount('numbers', solved)}/${numberPuzzles.length} ${t('solved')}`}
-        onBack={navigation.goBack}
-      />
+    <Screen
+      edges={['top', 'left', 'right']}
+      header={(
+        <Header
+          title={t('numberTitle')}
+          sub={`${solvedCount('numbers', solved)}/${numberPuzzles.length} ${t('solved')}`}
+          onBack={goBack}
+        />
+      )}
+    >
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ranges} accessibilityRole="radiogroup">
         {NUMBER_RANGES.map((r) => {
           const on = r.key === rangeKey;
@@ -40,10 +53,10 @@ export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={r.key}
-              onPress={() => setRangeKey(r.key)}
+              onPress={() => setSelection({ profileId, key: r.key })}
               style={[styles.range, on && styles.rangeOn]}
             >
-              <Txt weight="bold" size={15} color={on ? colors.textDark : colors.textMuted}>{r.key.replace('-', '–')}</Txt>
+              <Txt weight={on ? 'black' : 'bold'} size={15} color={on ? colors.textDark : colors.textMuted}>{r.key.replace('-', '–')}</Txt>
             </Tap>
           );
         })}
@@ -61,7 +74,6 @@ export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
           />
         ))}
       </View>
-      <AdBanner />
     </Screen>
   );
 }
@@ -71,8 +83,9 @@ const styles = StyleSheet.create({
   range: {
     minHeight: MIN_TOUCH - 8, minWidth: 76, paddingHorizontal: spacing.md, borderRadius: radii.full,
     backgroundColor: colors.backgroundAlt, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: 'transparent',
   },
-  rangeOn: { backgroundColor: colors.sunshine },
+  rangeOn: { backgroundColor: colors.sunshine, borderColor: colors.sunshineDark, ...shadow },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   tile: { width: '48.5%' },
 });

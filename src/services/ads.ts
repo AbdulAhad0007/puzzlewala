@@ -10,6 +10,10 @@ export function initAds() {
   return Promise.resolve();
 }
 
+export function isAdsInitialized(): boolean {
+  return true;
+}
+
 export function preloadInterstitial() {
   // no-op on web
 }

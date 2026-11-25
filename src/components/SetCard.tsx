@@ -14,7 +14,12 @@ export function SetCard({ id, solved, onPress }: { id: SetId; solved: SolvedMap;
   const total = set.puzzles.length;
   const name = t(setKey(id));
   return (
-    <Tap testID={`set-${id}`} accessibilityLabel={`${name}, ${done} of ${total}`} onPress={onPress} style={[styles.card, { backgroundColor: set.soft }]}>
+    <Tap
+      testID={`set-${id}`}
+      accessibilityLabel={`${name}, ${done} of ${total}`}
+      onPress={onPress}
+      style={[styles.card, { backgroundColor: set.soft, borderColor: `${set.color}44`, borderBottomColor: set.color }]}
+    >
       <View style={styles.emojiCircle}>
         <Text style={[styles.emoji, (id === 'hindi' || id === 'vyanjan') && styles.glyph]}>{set.emoji}</Text>
       </View>
@@ -26,7 +31,7 @@ export function SetCard({ id, solved, onPress }: { id: SetId; solved: SolvedMap;
         <Txt weight="bold" size={12} color={colors.textMuted}>{done}/{total}</Txt>
       </View>
       <View style={[styles.go, { backgroundColor: set.color }]}>
-        <Feather name="play" size={16} color={colors.white} />
+        <Feather name="play" size={15} color={colors.white} style={{ marginLeft: 1 }} />
       </View>
     </Tap>
   );
@@ -34,13 +39,14 @@ export function SetCard({ id, solved, onPress }: { id: SetId; solved: SolvedMap;
 
 const styles = StyleSheet.create({
   card: {
-    width: '48.5%', borderRadius: radii.lg, padding: spacing.md, paddingTop: spacing.lg, alignItems: 'center', gap: spacing.xs, ...shadow,
+    width: '48.5%', borderRadius: radii.lg, padding: spacing.md, paddingTop: spacing.lg, alignItems: 'center', gap: spacing.xs,
+    borderWidth: 1.5, borderBottomWidth: 4, ...shadow,
   },
   emojiCircle: {
-    width: 76, height: 76, borderRadius: radii.full, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center',
+    width: 74, height: 74, borderRadius: radii.full, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center',
   },
-  emoji: { fontSize: 42, lineHeight: 54 },
-  glyph: { fontSize: 38, lineHeight: 56, fontWeight: '800', color: colors.candyPinkDark },
+  emoji: { fontSize: 40, lineHeight: 52 },
+  glyph: { fontSize: 36, lineHeight: 54, fontWeight: '800', color: colors.candyPinkDark },
   center: { textAlign: 'center' },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'stretch' },
   go: {

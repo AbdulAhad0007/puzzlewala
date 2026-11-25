@@ -143,7 +143,7 @@ export function ChildProfileForm({ initial, submitLabel, onSubmit }: {
       </Card>
 
       {error ? <Txt testID="form-error" weight="bold" size={15} color={colors.candyPinkDark} style={styles.center}>{error}</Txt> : null}
-      <BigButton testID="profile-submit" label={submitLabel} height={68} onPress={() => { if (!saving) void submit(); }} />
+      <BigButton testID="profile-submit" label={submitLabel} height={68} loading={saving} onPress={() => { if (!saving) void submit(); }} />
     </View>
   );
 }

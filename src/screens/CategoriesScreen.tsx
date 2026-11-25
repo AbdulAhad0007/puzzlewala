@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { SetCard } from '../components/SetCard';
 import { Header, Screen } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
@@ -15,14 +14,12 @@ export function CategoriesScreen({ navigation }: BrowseProps<'PuzzlesMain'>) {
   const sets = MORE_SETS.filter((id) => setEnabled(id, curriculum));
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Header title={t('morePuzzles')} sub={t('toyBoxSub')} />
+    <Screen edges={['top', 'left', 'right']} header={<Header title={t('morePuzzles')} sub={t('toyBoxSub')} />}>
       <View style={styles.grid}>
         {sets.map((id) => (
           <SetCard key={id} id={id} solved={solved} onPress={() => navigation.navigate('PuzzleSet', { setId: id })} />
         ))}
       </View>
-      <AdBanner />
     </Screen>
   );
 }

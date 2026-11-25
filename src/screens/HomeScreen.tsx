@@ -1,14 +1,15 @@
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { AppLogo } from '../components/AppLogo';
 import { SetCard } from '../components/SetCard';
 import { Chip, ProgressBar, Screen, Tap, Txt } from '../components/ui';
 import { configFor } from '../config/ageGroups';
 import { dateKey, QUEST_GOAL, useActiveProfile } from '../context/useAppStore';
 import { avatarEmoji } from '../data/avatars';
-import { countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, puzzleIcon, setEnabled, type SetId } from '../data/puzzles';
+import {
+  countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, MORE_SETS, puzzleIcon, setEnabled, type Puzzle, type SetId,
+} from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { BrowseProps } from '../navigation/types';
@@ -21,10 +22,22 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
   const mode = configFor(profile.ageGroup);
 
   const sets = HOME_SETS.filter((id) => setEnabled(id, curriculum));
-  // An unfinished puzzle comes first, so the child picks up exactly where they stopped.
-  const next = profile.session
-    ? getPuzzle(profile.session.current_level)
-    : sets.map((id) => firstOpenPuzzle(id, solved)).find(Boolean);
+  const extraSets = MORE_SETS.filter((id) => setEnabled(id, curriculum));
+
+  let sessionPuzzle: Puzzle | undefined;
+  if (profile.session) {
+    try {
+      const candidate = getPuzzle(profile.session.current_level);
+      if (setEnabled(candidate.setId, curriculum)) sessionPuzzle = candidate;
+    } catch {
+      sessionPuzzle = undefined;
+    }
+  }
+
+  // An unfinished puzzle comes first; otherwise pick the next open puzzle across Home then More sets.
+  const next = sessionPuzzle
+    ?? sets.map((id) => firstOpenPuzzle(id, solved)).find(Boolean)
+    ?? extraSets.map((id) => firstOpenPuzzle(id, solved)).find(Boolean);
 
   const today = profile.today.date === dateKey() ? profile.today : null;
   const questCount = Math.min(today?.solved ?? 0, QUEST_GOAL);
@@ -38,13 +51,16 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
   return (
     <Screen edges={['top', 'left', 'right']}>
       <View style={styles.topRow}>
-        <AppLogo height={30} />
+        <AppLogo height={28} />
         <View style={styles.stats}>
-          <View style={[styles.stat, { backgroundColor: colors.sunshineSoft }]} accessibilityLabel={`${countStars(solved)} stars`}>
-            <Text style={styles.statEmoji}>⭐</Text><Txt weight="black" size={15}>{countStars(solved)}</Txt>
+          <View style={[styles.stat, { backgroundColor: colors.sunshineSoft }]} accessibilityLabel={`${profile.coins} coins`}>
+            <Text style={styles.statEmoji}>🪙</Text><Txt weight="black" size={14}>{profile.coins}</Txt>
+          </View>
+          <View style={[styles.stat, { backgroundColor: colors.skyBlueSoft }]} accessibilityLabel={`${countStars(solved)} stars`}>
+            <Text style={styles.statEmoji}>⭐</Text><Txt weight="black" size={14}>{countStars(solved)}</Txt>
           </View>
           <View style={[styles.stat, { backgroundColor: colors.candyPinkSoft }]} accessibilityLabel={`${profile.streak} day streak`}>
-            <Text style={styles.statEmoji}>🔥</Text><Txt weight="black" size={15}>{profile.streak}</Txt>
+            <Text style={styles.statEmoji}>🔥</Text><Txt weight="black" size={14}>{profile.streak}</Txt>
           </View>
         </View>
       </View>
@@ -66,7 +82,7 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
               <Txt weight="bold" size={14} color={colors.textDark}>{t('resumeJourney')}</Txt>
               <Txt weight="black" size={22} color={colors.textDark} numberOfLines={1} adjustsFontSizeToFit>{next.title}</Txt>
             </View>
-            <View style={styles.playCircle}><Feather name="play" size={28} color={colors.textDark} /></View>
+            <View style={styles.playCircle}><Feather name="play" size={26} color={colors.textDark} style={{ marginLeft: 3 }} /></View>
           </LinearGradient>
         </Tap>
       ) : null}
@@ -98,32 +114,45 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
             <Txt weight="black" size={20}>{t('morePuzzles')}</Txt>
             <Txt size={13} color={colors.textDark}>{t('morePuzzlesSub')}</Txt>
           </View>
-          <View style={styles.arrow}><Feather name="arrow-right" size={26} color={colors.textDark} /></View>
+          <View style={styles.arrow}><Feather name="arrow-right" size={24} color={colors.textDark} /></View>
         </LinearGradient>
       </Tap>
-
-      <AdBanner />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  stats: { flexDirection: 'row', gap: spacing.xs },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, borderRadius: radii.full, minHeight: 36 },
-  statEmoji: { fontSize: 14 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  stats: { flexDirection: 'row', gap: 6, flexShrink: 1 },
+  stat: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, borderRadius: radii.full, minHeight: 34,
+    borderWidth: 1, borderColor: 'rgba(30, 42, 59, 0.06)',
+  },
+  statEmoji: { fontSize: 13 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 58, height: 58, borderRadius: radii.full, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  avatar: {
+    width: 58, height: 58, borderRadius: radii.full, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: colors.sunshineSoft, ...shadow,
+  },
   avatarEmoji: { fontSize: 32, lineHeight: 42 },
-  hero: { borderRadius: radii.xl, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 104 },
-  heroArt: { width: 64, height: 64, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  hero: {
+    borderRadius: radii.xl, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 104,
+    borderWidth: 1.5, borderColor: 'rgba(37, 119, 176, 0.14)', borderBottomWidth: 4, borderBottomColor: colors.skyBlue, ...shadow,
+  },
+  heroArt: { width: 64, height: 64, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow },
   heroEmoji: { fontSize: 36, lineHeight: 46 },
-  playCircle: { width: 56, height: 56, borderRadius: radii.full, backgroundColor: colors.sunshine, alignItems: 'center', justifyContent: 'center' },
+  playCircle: {
+    width: 54, height: 54, borderRadius: radii.full, backgroundColor: colors.sunshine, alignItems: 'center', justifyContent: 'center',
+    borderBottomWidth: 3, borderBottomColor: colors.sunshineDark,
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   quest: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sunshineSoft,
-    borderRadius: radii.lg, padding: spacing.lg,
+    borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(217, 154, 43, 0.22)',
   },
-  more: { borderRadius: radii.lg, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 88 },
-  arrow: { width: 48, height: 48, borderRadius: radii.full, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  more: {
+    borderRadius: radii.lg, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 88,
+    borderBottomWidth: 4, borderBottomColor: colors.sunshineDark, ...shadow,
+  },
+  arrow: { width: 46, height: 46, borderRadius: radii.full, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
 });

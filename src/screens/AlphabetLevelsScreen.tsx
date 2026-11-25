@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { LevelTile } from '../components/LevelTile';
 import { Header, Screen } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
@@ -11,9 +10,15 @@ import { spacing } from '../theme/colors';
 export function AlphabetLevelsScreen({ navigation }: BrowseProps<'AlphabetLevels'>) {
   const t = useT();
   const { solved } = useActiveProfile();
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('HomeMain');
+  };
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Header title={t('alphabetTitle')} sub={`${solvedCount('alphabet', solved)}/26 ${t('solved')}`} onBack={navigation.goBack} />
+    <Screen
+      edges={['top', 'left', 'right']}
+      header={<Header title={t('alphabetTitle')} sub={`${solvedCount('alphabet', solved)}/26 ${t('solved')}`} onBack={goBack} />}
+    >
       <View style={styles.grid}>
         {alphabetPuzzles.map((p) => (
           <LevelTile
@@ -27,7 +32,6 @@ export function AlphabetLevelsScreen({ navigation }: BrowseProps<'AlphabetLevels
           />
         ))}
       </View>
-      <AdBanner />
     </Screen>
   );
 }

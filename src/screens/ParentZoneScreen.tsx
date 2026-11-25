@@ -5,7 +5,6 @@ import { AppState, Linking, Modal, StyleSheet, Text, View } from 'react-native';
 import {
   isDeviceLockAvailable, isLockAllowed, removeLockPermission, requestLockPermission,
 } from '../../modules/device-lock';
-import { AdBanner } from '../components/AdBanner';
 import { BigButton, Card, Header, Screen, Segmented, Tap, ToggleRow, Txt } from '../components/ui';
 import { dateKey, useActiveProfile, useAppStore, type Language, type PlayLimit } from '../context/useAppStore';
 import { configFor } from '../config/ageGroups';
@@ -96,8 +95,7 @@ export function ParentZoneScreen() {
   const profiles = Object.values(store.profiles);
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Header title={t('parentZone')} sub={t('parentZoneSub')} />
+    <Screen edges={['top', 'left', 'right']} header={<Header title={t('parentZone')} sub={t('parentZoneSub')} />}>
 
       <Card style={styles.childCard}>
         <View style={styles.childRow}>
@@ -105,7 +103,9 @@ export function ParentZoneScreen() {
           <View style={{ flex: 1 }}>
             <Txt weight="black" size={21} numberOfLines={1}>{profile.name}</Txt>
             <Txt size={14} color={colors.textMuted}>
-              {t('ageGroup')}: {profile.ageGroup?.replace('-', '–')} · {t(`mode.${configFor(profile.ageGroup).mode}`)}
+              {profile.ageGroup
+                ? `${t('ageGroup')}: ${profile.ageGroup.replace('-', '–')} · ${t(`mode.${configFor(profile.ageGroup).mode}`)}`
+                : t(`mode.${configFor(profile.ageGroup).mode}`)}
             </Txt>
           </View>
           <Tap
@@ -214,7 +214,7 @@ export function ParentZoneScreen() {
       {isDeviceLockAvailable ? (
         <Section icon="shield" title={t('childSafety')}>
           <ToggleRow label={t('pinApp')} sub={t('pinAppSub')} value={store.pinned} onChange={(pinned) => store.setPref({ pinned })} />
-          <ToggleRow label={t('fullscreen')} value={store.fullscreen} onChange={(fullscreen) => store.setPref({ fullscreen })} />
+          <ToggleRow label={t('fullscreen')} sub={t('fullscreenSub')} value={store.fullscreen} onChange={(fullscreen) => store.setPref({ fullscreen })} />
         </Section>
       ) : null}
 
@@ -279,7 +279,6 @@ export function ParentZoneScreen() {
           });
         }}
       />
-      <AdBanner />
     </Screen>
   );
 }

@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
 import { JigsawBoard } from '../components/JigsawBoard';
 import { Mascot } from '../components/Mascot';
-import { RoundButton, Tap, Txt } from '../components/ui';
+import { RoundButton, SafeFrame, Tap, Txt } from '../components/ui';
+import { configFor, easyBoardFor, type GameMode } from '../config/ageGroups';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
 import { getPuzzle } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { RootProps } from '../navigation/types';
+import { preloadInterstitial } from '../services/ads';
+import { levelNumberOf } from '../services/levelContent';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
 import { randomBoard, starsForMisses } from '../utils/jigsaw';
-import { configFor, easyBoardFor, type GameMode } from '../config/ageGroups';
-import { levelNumberOf } from '../services/levelContent';
 import { ListenLearnScreen } from './ListenLearnScreen';
 
 const CLUE_MS = 3000;
@@ -65,6 +65,7 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
   const clueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    preloadInterstitial();
     SoundService.instruct(`${puzzle.speak}. ${dragHint}`, language === 'hi' ? 'hi-IN' : puzzle.lang);
     return () => {
       SoundService.stopSpeaking();
@@ -73,6 +74,12 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
     // Speak once when the puzzle opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [puzzleId]);
+
+  const handleBack = useCallback(() => {
+    SoundService.stopSpeaking();
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('MainTabs');
+  }, [navigation]);
 
   const giveClue = useCallback(() => {
     setShowClue(true);
@@ -107,6 +114,7 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
     if (easy) giveClue();
     else setMessage(withName(t('tryAgainNudge'), profile.name));
   }, [easy, giveClue, t, profile.name]);
+
   const onComplete = useCallback((misses: number) => {
     const result = completePuzzle(puzzleId, starsForMisses(misses));
     navigation.replace('PuzzleCompletion', {
@@ -117,16 +125,18 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
   const earned = Math.floor(progress * 3 + 1e-6);
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeFrame style={styles.screen}>
       <View style={styles.top}>
-        <RoundButton icon="arrow-left" label="Back" onPress={navigation.goBack} />
-        <Mascot size={44} />
-        <View style={{ flex: 1 }}>
-          <Txt weight="black" size={20} numberOfLines={1} adjustsFontSizeToFit>{puzzle.title}</Txt>
-          <View style={styles.stars} accessibilityLabel={`${earned} of 3 stars so far`}>
-            {[1, 2, 3].map((i) => (
-              <Text key={i} style={{ fontSize: 14, opacity: i <= earned ? 1 : 0.22 }}>⭐</Text>
-            ))}
+        <RoundButton icon="arrow-left" label="Back" onPress={handleBack} testID="gameplay-back" />
+        <View style={styles.titlePill}>
+          <Mascot size={38} />
+          <View style={{ flex: 1 }}>
+            <Txt weight="black" size={18} numberOfLines={1} adjustsFontSizeToFit>{puzzle.title}</Txt>
+            <View style={styles.stars} accessibilityLabel={`${earned} of 3 stars so far`}>
+              {[1, 2, 3].map((i) => (
+                <Text key={i} style={{ fontSize: 13, lineHeight: 16, opacity: i <= earned ? 1 : 0.22 }}>⭐</Text>
+              ))}
+            </View>
           </View>
         </View>
         <RoundButton
@@ -150,25 +160,40 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
         onComplete={onComplete}
         hint={(
           <Tap testID="hint" sound={false} onPress={giveClue} accessibilityLabel={`Clue. ${message}`} style={styles.hint}>
-            <Mascot size={52} />
+            <Mascot size={48} />
             <Txt weight="bold" size={15} style={{ flex: 1 }} numberOfLines={2}>{message}</Txt>
-            <Text style={{ fontSize: 24 }}>💡</Text>
+            <View style={styles.bulb}><Text style={{ fontSize: 22 }}>💡</Text></View>
           </Tap>
         )}
       />
-      <AdBanner style={{ marginVertical: 4 }} />
-    </SafeAreaView>
+      <AdBanner reserveSpace style={styles.banner} />
+    </SafeFrame>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.backgroundAlt },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  stars: { flexDirection: 'row' },
+  top: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    zIndex: 20, elevation: 6,
+  },
+  titlePill: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.card, borderRadius: radii.full, paddingHorizontal: spacing.md, paddingVertical: 6,
+    borderWidth: 1, borderColor: 'rgba(37, 119, 176, 0.1)', ...shadow,
+  },
+  stars: { flexDirection: 'row', gap: 2 },
   hint: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.card, borderRadius: radii.lg,
-    paddingHorizontal: spacing.md, minHeight: 64, ...shadow,
+    paddingHorizontal: spacing.md, minHeight: 64,
+    borderWidth: 1.5, borderColor: 'rgba(37, 119, 176, 0.1)', ...shadow,
   },
+  bulb: {
+    width: 40, height: 40, borderRadius: radii.full, backgroundColor: colors.sunshineSoft,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  banner: { marginTop: 4 },
 });
 
 const profileAgeFor = (mode: Exclude<GameMode, 'listen_and_learn'>) => (mode === 'easy_puzzle' ? '4-5' : '5-7');

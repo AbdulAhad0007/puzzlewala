@@ -4,6 +4,7 @@ import { StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdBanner } from '../components/AdBanner';
 import { Tap, Txt } from '../components/ui';
 import { useT } from '../hooks/useT';
 import type { StringKey } from '../i18n/strings';
@@ -54,35 +55,39 @@ function NavBar({ state, navigation }: BottomTabBarProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
-      {state.routes.map((route, index) => {
-        const on = state.index === index;
-        const tab = TABS[route.name as keyof TabParamList];
-        return (
-          <Tap
-            key={route.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={t(tab.label)}
-            testID={`tab-${route.name}`}
-            onPress={() => {
-              if (!on) navigation.navigate(route.name);
-              // Tapping the open tab again goes back to its first screen.
-              else if (route.state?.key && (route.state.index ?? 0) > 0) {
-                navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
-              }
-            }}
-            style={styles.tab}
-          >
-            <View style={[styles.pill, on && { backgroundColor: tab.soft }]}>
-              <Feather name={tab.icon} size={24} color={on ? tab.tint : colors.lockedText} />
-            </View>
-            <Txt weight={on ? 'black' : 'bold'} size={12} color={on ? tab.tint : colors.lockedText} numberOfLines={1}>
-              {t(tab.label)}
-            </Txt>
-          </Tap>
-        );
-      })}
+    <View style={styles.dock}>
+      {/* One persistent anchored banner above the tab bar keeps ads visible on every browse page without scroll or reload flicker. */}
+      <AdBanner reserveSpace style={styles.banner} />
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
+        {state.routes.map((route, index) => {
+          const on = state.index === index;
+          const tab = TABS[route.name as keyof TabParamList];
+          return (
+            <Tap
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={t(tab.label)}
+              testID={`tab-${route.name}`}
+              onPress={() => {
+                if (!on) navigation.navigate(route.name);
+                // Tapping the open tab again goes back to its first screen.
+                else if (route.state?.key && (route.state.index ?? 0) > 0) {
+                  navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
+                }
+              }}
+              style={styles.tab}
+            >
+              <View style={[styles.pill, on && { backgroundColor: tab.soft }]}>
+                <Feather name={tab.icon} size={24} color={on ? tab.tint : colors.lockedText} />
+              </View>
+              <Txt weight={on ? 'black' : 'bold'} size={12} color={on ? tab.tint : colors.lockedText} numberOfLines={1}>
+                {t(tab.label)}
+              </Txt>
+            </Tap>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -102,10 +107,21 @@ export function MainTabs() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row', backgroundColor: colors.card, paddingTop: 8, paddingHorizontal: 8,
-    borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg, ...shadow,
+  dock: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(37, 119, 176, 0.08)',
+    ...shadow,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 56 },
+  banner: {
+    paddingTop: 4,
+    backgroundColor: colors.card,
+  },
+  bar: {
+    flexDirection: 'row', backgroundColor: colors.card, paddingTop: 6, paddingHorizontal: 8,
+  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 54 },
   pill: { width: 60, height: 34, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,9 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '../../components/AdBanner';
 import { Confetti } from '../../components/Confetti';
-import { BigButton, Txt } from '../../components/ui';
+import { BigButton, SafeFrame, Txt } from '../../components/ui';
 import { useAppStore } from '../../context/useAppStore';
 import { avatarEmoji } from '../../data/avatars';
 import { useT } from '../../hooks/useT';
@@ -11,13 +10,13 @@ import { withName } from '../../i18n/strings';
 import type { RootProps } from '../../navigation/types';
 import { rescheduleReminders, requestNotificationPermission } from '../../services/notifications';
 import { SoundService } from '../../services/SoundService';
-import { colors, radii, spacing } from '../../theme/colors';
+import { colors, radii, shadow, spacing } from '../../theme/colors';
 
 export function ProfileCreatedScreen({ navigation, route }: RootProps<'ProfileCreated'>) {
   const t = useT();
   const child = useAppStore((s) => s.profiles[route.params.childId]);
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeFrame style={styles.screen}>
       <View style={styles.content}>
         <View style={styles.avatar}>
           <Text style={styles.emoji}>{avatarEmoji(child?.avatarId ?? null)}</Text>
@@ -33,7 +32,7 @@ export function ProfileCreatedScreen({ navigation, route }: RootProps<'ProfileCr
           size={22}
           style={styles.cta}
           onPress={() => {
-            SoundService.unlock();
+            void SoundService.unlock();
             // A grown-up has just set this up, so this is the right moment to ask about reminders.
             requestNotificationPermission()
               .then((ok) => (ok ? rescheduleReminders() : undefined))
@@ -41,10 +40,10 @@ export function ProfileCreatedScreen({ navigation, route }: RootProps<'ProfileCr
             navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
           }}
         />
-        <AdBanner />
       </View>
+      <AdBanner reserveSpace />
       <Confetti />
-    </SafeAreaView>
+    </SafeFrame>
   );
 }
 
@@ -53,7 +52,7 @@ const styles = StyleSheet.create({
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
   avatar: {
     width: 140, height: 140, borderRadius: radii.full, backgroundColor: colors.sunshineSoft,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: colors.white, ...shadow,
   },
   emoji: { fontSize: 76, lineHeight: 96 },
   tick: {

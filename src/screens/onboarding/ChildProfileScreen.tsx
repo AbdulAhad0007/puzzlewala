@@ -14,12 +14,16 @@ export function ChildProfileScreen({ navigation, route }: RootProps<'ChildProfil
   const updateChild = useAppStore((s) => s.updateChild);
 
   return (
-    <Screen>
-      <Header
-        title={mode === 'edit' ? t('editChild') : t('childProfileTitle')}
-        sub={mode === 'edit' ? existing?.displayId : t('childProfileSub')}
-        onBack={navigation.canGoBack() ? navigation.goBack : undefined}
-      />
+    <Screen
+      header={(
+        <Header
+          title={mode === 'edit' ? t('editChild') : t('childProfileTitle')}
+          sub={mode === 'edit' ? existing?.displayId : t('childProfileSub')}
+          onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        />
+      )}
+      footer={<AdBanner reserveSpace style={{ marginTop: 4 }} />}
+    >
       <ChildProfileForm
         submitLabel={mode === 'edit' ? t('saveProfile') : t('createProfile')}
         initial={existing && existing.ageGroup ? {
@@ -35,7 +39,6 @@ export function ChildProfileScreen({ navigation, route }: RootProps<'ChildProfil
           }
         }}
       />
-      <AdBanner />
     </Screen>
   );
 }

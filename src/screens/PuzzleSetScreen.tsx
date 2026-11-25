@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { LevelTile } from '../components/LevelTile';
 import { Header, Screen } from '../components/ui';
 import { useActiveProfile } from '../context/useAppStore';
@@ -14,13 +13,21 @@ export function PuzzleSetScreen({ navigation, route }: BrowseProps<'PuzzleSet'>)
   const t = useT();
   const { solved } = useActiveProfile();
   const set = SETS[route.params.setId];
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('HomeMain');
+  };
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Header
-        title={t(setKey(set.id))}
-        sub={`${solvedCount(set.id, solved)}/${set.puzzles.length} ${t('solved')}`}
-        onBack={navigation.goBack}
-      />
+    <Screen
+      edges={['top', 'left', 'right']}
+      header={(
+        <Header
+          title={t(setKey(set.id))}
+          sub={`${solvedCount(set.id, solved)}/${set.puzzles.length} ${t('solved')}`}
+          onBack={goBack}
+        />
+      )}
+    >
       <View style={styles.grid}>
         {set.puzzles.map((p) => (
           <LevelTile
@@ -34,7 +41,6 @@ export function PuzzleSetScreen({ navigation, route }: BrowseProps<'PuzzleSet'>)
           />
         ))}
       </View>
-      <AdBanner />
     </Screen>
   );
 }

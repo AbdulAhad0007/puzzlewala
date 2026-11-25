@@ -1,13 +1,12 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
 import { AdBanner } from '../components/AdBanner';
 import { Confetti } from '../components/Confetti';
 import { PuzzleArt } from '../components/PuzzleArt';
-import { BigButton, Chip, Tap, Txt } from '../components/ui';
+import { BigButton, Chip, RoundButton, SafeFrame, Tap, Txt } from '../components/ui';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
 import { BADGES, getPuzzle, nextPuzzleInSet, type Puzzle } from '../data/puzzles';
 import { useT } from '../hooks/useT';
@@ -49,7 +48,15 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
   const hindi = useAppStore((s) => s.language) === 'hi';
   const badge = BADGES.find((b) => b.id === badgeId);
   const { name } = useActiveProfile();
-  const adShownRef = useRef(false);
+  const adPromiseRef = useRef<Promise<boolean> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const ensurePostLevelAd = useCallback(() => {
+    if (!adPromiseRef.current) {
+      adPromiseRef.current = showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
+    }
+    return adPromiseRef.current;
+  }, [badgeId]);
 
   useEffect(() => {
     SoundService.play('victory');
@@ -60,55 +67,54 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When a new badge is unlocked, show the ad after a brief delay so the child sees the badge celebration
+  // When a new badge is unlocked, show the ad after a brief delay so the child sees the badge celebration.
   useEffect(() => {
-    if (badgeId) {
-      const timer = setTimeout(() => {
-        if (!adShownRef.current) {
-          adShownRef.current = true;
-          void showInterstitialAd({ badgeUnlocked: true });
-        }
-      }, 3500);
-      return () => clearTimeout(timer);
-    }
-  }, [badgeId]);
+    if (!badgeId) return;
+    const timer = setTimeout(() => {
+      void ensurePostLevelAd();
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [badgeId, ensurePostLevelAd]);
 
-  // Intercept hardware back to show ad after level completion
+  const leaveWith = useCallback(async (navigateAction: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await ensurePostLevelAd();
+    } finally {
+      navigateAction();
+    }
+  }, [busy, ensurePostLevelAd]);
+
+  const goBackSafely = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('MainTabs');
+  }, [navigation]);
+
+  // Intercept hardware back to show ad after level completion.
   useEffect(() => {
-    const backAction = () => {
-      void (async () => {
-        if (!adShownRef.current) {
-          adShownRef.current = true;
-          await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
-        }
-        navigation.goBack();
-      })();
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      void leaveWith(goBackSafely);
       return true;
-    };
-    const handler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    });
     return () => handler.remove();
-  }, [badgeId, navigation]);
+  }, [goBackSafely, leaveWith]);
 
-  const handleNext = async () => {
-    if (!adShownRef.current) {
-      adShownRef.current = true;
-      await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
-    }
+  const handleBack = () => void leaveWith(goBackSafely);
+  const handleNext = () => void leaveWith(() => {
     if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
-    else navigation.goBack();
-  };
-
-  const handlePlayAgain = async () => {
-    if (!adShownRef.current) {
-      adShownRef.current = true;
-      await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
-    }
+    else goBackSafely();
+  });
+  const handlePlayAgain = () => void leaveWith(() => {
     navigation.replace('PuzzleGameplay', { puzzleId, fresh: true });
-  };
+  });
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <SafeFrame style={styles.screen}>
+      <View style={styles.topBar}>
+        <RoundButton icon="arrow-left" label="Back" onPress={handleBack} testID="completion-back" />
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Txt weight="black" size={32} style={styles.center}>{t('amazing')}</Txt>
         <Txt testID="great-job" weight="bold" size={17} color={colors.textMuted} style={styles.center}>
           {withName(t('youCompleted'), name)}
@@ -117,7 +123,7 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
           {[0, 1, 2].map((i) => <PopStar key={i} index={i} filled={i < stars} />)}
         </View>
         <View style={styles.art}>
-          <Svg width={200} height={200}><PuzzleArt puzzle={puzzle} w={200} h={200} gradientId="done-art" /></Svg>
+          <Svg width={192} height={192}><PuzzleArt puzzle={puzzle} w={192} h={192} gradientId="done-art" /></Svg>
         </View>
         <Tap
           testID="say-it"
@@ -135,35 +141,43 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
         </View>
         <BigButton
           label={next ? t('nextPuzzle') : t('backToLevels')}
-          height={72}
-          size={22}
+          height={68}
+          size={21}
           style={styles.cta}
+          loading={busy}
           onPress={handleNext}
         />
         <BigButton
           label={t('playAgain')}
           variant="blue"
           style={styles.cta}
+          disabled={busy}
           onPress={handlePlayAgain}
         />
-        <AdBanner />
       </ScrollView>
+      <AdBanner reserveSpace style={styles.banner} />
       <Confetti />
-    </SafeAreaView>
+    </SafeFrame>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
+  topBar: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.xs,
+    zIndex: 20, elevation: 6,
+  },
+  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xs, gap: spacing.md },
   center: { textAlign: 'center' },
   stars: { flexDirection: 'row', gap: spacing.sm },
-  star: { fontSize: 52, lineHeight: 68 },
+  star: { fontSize: 50, lineHeight: 64 },
   art: { borderRadius: radii.xl, overflow: 'hidden', borderWidth: 5, borderColor: colors.white, ...shadow },
   say: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.skyBlueSoft,
-    borderRadius: radii.full, paddingHorizontal: spacing.xl, minHeight: 56, maxWidth: '100%',
+    borderRadius: radii.full, paddingHorizontal: spacing.xl, minHeight: 54, maxWidth: '100%',
+    borderWidth: 1.5, borderColor: 'rgba(37, 119, 176, 0.16)',
   },
   rewards: { gap: spacing.sm, alignItems: 'center' },
   cta: { width: '100%', maxWidth: 420 },
+  banner: { marginTop: 4 },
 });

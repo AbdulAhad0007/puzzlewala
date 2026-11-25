@@ -4,17 +4,16 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, ZoomIn,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
 import { Confetti } from '../components/Confetti';
 import { Mascot } from '../components/Mascot';
-import { Chip, RoundButton, Tap, Txt } from '../components/ui';
+import { Chip, RoundButton, SafeFrame, Tap, Txt } from '../components/ui';
 import { listenStars } from '../config/ageGroups';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
 import { BADGES, getPuzzle, nextPuzzleInSet } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import type { RootProps } from '../navigation/types';
-import { showInterstitialAd } from '../services/ads';
+import { preloadInterstitial, showInterstitialAd } from '../services/ads';
 import { buildLevelContent, type AnswerOption } from '../services/levelContent';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
@@ -119,6 +118,7 @@ export function ListenLearnScreen({ navigation, route }: RootProps<'PuzzleGamepl
   const say = useCallback(() => SoundService.pronounce(content.audio.text, content.audio.lang), [content]);
 
   useEffect(() => {
+    preloadInterstitial();
     // The audio is the game, so it plays even when spoken instructions are switched off.
     const timer = setTimeout(say, SPEAK_DELAY_MS);
     const pending = timers.current;
@@ -129,6 +129,14 @@ export function ListenLearnScreen({ navigation, route }: RootProps<'PuzzleGamepl
     };
   }, [say]);
 
+  const handleBack = useCallback(() => {
+    leaving.current = true;
+    timers.current.forEach(clearTimeout);
+    SoundService.stopSpeaking();
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('MainTabs');
+  }, [navigation]);
+
   const goNext = useCallback(async (badgeId?: string) => {
     if (leaving.current) return;
     leaving.current = true;
@@ -136,11 +144,12 @@ export function ListenLearnScreen({ navigation, route }: RootProps<'PuzzleGamepl
     await showInterstitialAd({ badgeUnlocked: Boolean(badgeId) });
     const next = nextPuzzleInSet(puzzleId);
     if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
-    else navigation.goBack();
+    else if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('MainTabs');
   }, [navigation, puzzleId]);
 
   const choose = (option: AnswerOption) => {
-    if (result) return;
+    if (result || leaving.current) return;
     if (!option.correct) {
       setWrongTries((n) => n + 1);
       setLastWrong(option.puzzleId);
@@ -165,21 +174,23 @@ export function ListenLearnScreen({ navigation, route }: RootProps<'PuzzleGamepl
   const badge = BADGES.find((b) => b.id === result?.badgeId);
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeFrame style={styles.screen}>
       <View style={styles.top}>
-        <RoundButton icon="arrow-left" label="Back" onPress={navigation.goBack} />
-        <View style={{ flex: 1 }}>
-          <Txt weight="black" size={18} numberOfLines={1}>{t('mode.listen_and_learn')}</Txt>
-          <Txt size={13} color={colors.textMuted}>{`#${content.levelNumber}`}</Txt>
+        <RoundButton icon="arrow-left" label="Back" onPress={handleBack} testID="listen-back" />
+        <View style={styles.headerPill}>
+          <Mascot size={36} />
+          <View style={{ flex: 1 }}>
+            <Txt weight="black" size={17} numberOfLines={1}>{t('mode.listen_and_learn')}</Txt>
+            <Txt size={12} color={colors.textMuted}>{`#${content.levelNumber}`}</Txt>
+          </View>
         </View>
-        <Mascot size={44} />
       </View>
 
       <View style={styles.body}>
         <Tap testID="listen-again" sound={false} onPress={say} accessibilityLabel={t('listenAgain')} style={styles.prompt}>
-          <View style={styles.speaker}><Feather name="volume-2" size={34} color={colors.textDark} /></View>
+          <View style={styles.speaker}><Feather name="volume-2" size={32} color={colors.textDark} /></View>
           <View style={{ flex: 1 }}>
-            <Txt weight="black" size={26} numberOfLines={2} adjustsFontSizeToFit>{content.question}</Txt>
+            <Txt weight="black" size={24} numberOfLines={2} adjustsFontSizeToFit>{content.question}</Txt>
             <Txt weight="bold" size={14} color={colors.skyBlueDark}>{t('listenAgain')} 🔁</Txt>
           </View>
         </Tap>
@@ -199,40 +210,53 @@ export function ListenLearnScreen({ navigation, route }: RootProps<'PuzzleGamepl
           ))}
         </View>
 
-        {result ? (
-          <Animated.View entering={ZoomIn.springify()} style={styles.reward}>
-            <Text style={styles.bigStar}>🌟</Text>
-            <Chip label={`🪙 +${result.coins} ${t('coinsBanked')}`} bg={colors.sunshineSoft} />
-            {badge ? <Chip label={`${badge.emoji} ${t('badgeUnlocked')}: ${hindi ? badge.nameHi : badge.name}`} bg={colors.lavenderSoft} /> : null}
-          </Animated.View>
-        ) : null}
+        {/* Reserved height prevents option cards from jumping upwards when the celebration pops in. */}
+        <View style={styles.rewardSlot}>
+          {result ? (
+            <Animated.View entering={ZoomIn.springify()} style={styles.reward}>
+              <Text style={styles.bigStar}>🌟</Text>
+              <Chip label={`🪙 +${result.coins} ${t('coinsBanked')}`} bg={colors.sunshineSoft} />
+              {badge ? <Chip label={`${badge.emoji} ${t('badgeUnlocked')}: ${hindi ? badge.nameHi : badge.name}`} bg={colors.lavenderSoft} /> : null}
+            </Animated.View>
+          ) : null}
+        </View>
       </View>
 
-      <AdBanner style={{ marginVertical: 4 }} />
+      <AdBanner reserveSpace style={styles.banner} />
       {result ? <Confetti /> : null}
-    </SafeAreaView>
+    </SafeFrame>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.mintSoft },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  body: { flex: 1, padding: spacing.lg, gap: spacing.lg, justifyContent: 'center' },
+  top: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    zIndex: 20, elevation: 6,
+  },
+  headerPill: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.card, borderRadius: radii.full, paddingHorizontal: spacing.md, paddingVertical: 6,
+    borderWidth: 1, borderColor: 'rgba(29, 122, 100, 0.12)', ...shadow,
+  },
+  body: { flex: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md, justifyContent: 'center' },
   prompt: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.card,
-    borderRadius: radii.xl, padding: spacing.lg, minHeight: 96, ...shadow,
+    borderRadius: radii.xl, padding: spacing.lg, minHeight: 92,
+    borderWidth: 2, borderColor: 'rgba(37, 119, 176, 0.12)', ...shadow,
   },
   speaker: {
-    width: 64, height: 64, borderRadius: radii.full, backgroundColor: colors.sunshine, alignItems: 'center', justifyContent: 'center',
+    width: 60, height: 60, borderRadius: radii.full, backgroundColor: colors.sunshine, alignItems: 'center', justifyContent: 'center',
     borderBottomWidth: 4, borderBottomColor: colors.sunshineDark,
   },
   options: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
   option: {
     backgroundColor: colors.card, borderRadius: radii.xl, padding: spacing.sm, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 4, borderColor: colors.white, ...shadow,
+    borderWidth: 4, borderColor: colors.white, borderBottomWidth: 6, borderBottomColor: colors.locked, ...shadow,
   },
-  optionRight: { borderColor: colors.mintDark, backgroundColor: colors.mintSoft },
-  optionWrong: { borderColor: colors.candyPink },
+  optionRight: { borderColor: colors.mintDark, borderBottomColor: colors.mintDark, backgroundColor: colors.mintSoft },
+  optionWrong: { borderColor: colors.candyPink, borderBottomColor: colors.candyPinkDark },
   optionArt: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   countGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   numeral: { fontWeight: '800', color: colors.textDark, textAlign: 'center' },
@@ -240,7 +264,9 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 8, right: 8, width: 36, height: 36, borderRadius: radii.full, backgroundColor: colors.mintDark,
     alignItems: 'center', justifyContent: 'center',
   },
+  rewardSlot: { minHeight: 112, alignItems: 'center', justifyContent: 'center' },
   reward: { alignItems: 'center', gap: spacing.xs },
-  bigStar: { fontSize: 64, lineHeight: 80 },
+  bigStar: { fontSize: 56, lineHeight: 70 },
   center: { textAlign: 'center' },
+  banner: { marginTop: 4 },
 });

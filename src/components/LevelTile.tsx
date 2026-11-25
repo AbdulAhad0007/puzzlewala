@@ -62,9 +62,15 @@ const styles = StyleSheet.create({
   tile: {
     minHeight: 124, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center', padding: 6, ...shadow,
   },
-  done: { backgroundColor: colors.sunshineSoft, borderWidth: 2, borderColor: colors.sunshine },
-  active: { backgroundColor: colors.candyPink, borderWidth: 3, borderColor: colors.candyPinkDark },
-  locked: { backgroundColor: colors.locked, shadowOpacity: 0, elevation: 0 },
+  done: {
+    backgroundColor: colors.sunshineSoft, borderWidth: 2, borderColor: colors.sunshine,
+    borderBottomWidth: 4, borderBottomColor: colors.sunshineDark,
+  },
+  active: {
+    backgroundColor: colors.candyPink, borderWidth: 3, borderColor: colors.candyPinkDark,
+    borderBottomWidth: 5, borderBottomColor: colors.candyPinkDark,
+  },
+  locked: { backgroundColor: colors.locked, borderWidth: 1, borderColor: 'rgba(94, 107, 126, 0.14)', shadowOpacity: 0, elevation: 0 },
   check: {
     position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11,
     backgroundColor: colors.mintDark, alignItems: 'center', justifyContent: 'center',

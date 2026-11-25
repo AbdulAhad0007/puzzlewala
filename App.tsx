@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { AdBlockOverlay, useAdBlockStatus } from './src/components/AdBlockGate';
 import { PlayLimitOverlay } from './src/components/PlayLimitOverlay';
 import { Txt } from './src/components/ui';
@@ -50,11 +50,11 @@ export default function App() {
   usePlaytimeTracker();
   useKioskMode();
   useReminders(loaded);
-  // Checked before the first screen shows, so the app never opens with an ad blocker on.
+  // Check in background so a slow network probe never stalls the splash screen for 5 seconds.
   const adBlock = useAdBlockStatus();
 
   // A font failure falls back to system fonts rather than leaving the child on a blank screen.
-  const ready = (fontsLoaded || fontError) && loaded && adBlock.checked;
+  const ready = (fontsLoaded || fontError) && loaded;
 
   useEffect(() => {
     if (ready || failed) NativeSplash.hide();
@@ -67,7 +67,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style="dark" />
         {ready ? (
           <View style={styles.root}>

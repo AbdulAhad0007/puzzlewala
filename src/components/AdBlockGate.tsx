@@ -93,6 +93,7 @@ export function AdBlockOverlay({ checking, onRetry }: { checking: boolean; onRet
           label={checking ? t('adBlockChecking') : t('adBlockRetry')}
           height={60}
           size={18}
+          disabled={checking}
           style={styles.button}
           onPress={onRetry}
         />

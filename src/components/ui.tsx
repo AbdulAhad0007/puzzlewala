@@ -1,14 +1,15 @@
 import { Feather } from '@expo/vector-icons';
 import { useRef, type ReactNode } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Switch, Text, View,
-  type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View,
+  type Insets, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SoundService } from '../services/SoundService';
 import { colors, fonts, MIN_TOUCH, radii, shadow, spacing } from '../theme/colors';
 
 type Weight = keyof typeof fonts;
+type Edge = 'top' | 'left' | 'right' | 'bottom';
 
 export function Txt({ weight = 'medium', size = 16, color = colors.textDark, style, ...rest }:
   TextProps & { weight?: Weight; size?: number; color?: string }) {
@@ -17,19 +18,47 @@ export function Txt({ weight = 'medium', size = 16, color = colors.textDark, sty
   return <Text maxFontSizeMultiplier={1.3} {...rest} style={[base, style]} />;
 }
 
-/** A press that always gives sound and touch feedback, so children know it registered. */
-export function Tap({ onPress, style, sound = true, children, ...rest }:
-  Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; sound?: boolean; children: ReactNode }) {
+/**
+ * Synchronous safe-area wrapper using cached insets from SafeAreaProvider.
+ * Avoids the 1-2 frame downward layout jump caused by native SafeAreaView measuring asynchronously
+ * when pushing a new screen on Android edge-to-edge.
+ */
+export function SafeFrame({ children, edges = ['top', 'left', 'right', 'bottom'], style }: {
+  children: ReactNode; edges?: readonly Edge[]; style?: StyleProp<ViewStyle>;
+}) {
+  const insets = useSafeAreaInsets();
+  const edgePad: ViewStyle = {
+    paddingTop: edges.includes('top') ? insets.top : 0,
+    paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
+    paddingLeft: edges.includes('left') ? insets.left : 0,
+    paddingRight: edges.includes('right') ? insets.right : 0,
+  };
+  return <View style={[styles.screen, edgePad, style]}>{children}</View>;
+}
+
+/** A press that always gives sound and touch feedback, with generous hit retention for small fingers. */
+export function Tap({ onPress, style, sound = true, hitSlop, disabled, children, ...rest }:
+  Omit<PressableProps, 'style' | 'children'> & {
+    style?: StyleProp<ViewStyle>; sound?: boolean; hitSlop?: number | Insets; children: ReactNode;
+  }) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
+      hitSlop={hitSlop}
+      pressRetentionOffset={{ top: 20, bottom: 20, left: 20, right: 20 }}
       {...rest}
       onPress={(e) => {
+        if (disabled) return;
         if (sound) SoundService.play('tap');
         SoundService.haptic();
         onPress?.(e);
       }}
-      style={({ pressed }) => [style, pressed && { opacity: 0.82, transform: [{ scale: 0.97 }] }]}
+      style={({ pressed }) => [
+        style,
+        disabled && { opacity: 0.6 },
+        pressed && !disabled && { opacity: 0.86, transform: [{ scale: 0.97 }] },
+      ]}
     >
       {children}
     </Pressable>
@@ -45,36 +74,71 @@ const VARIANTS = {
   white: { bg: colors.white, edge: colors.locked, text: colors.textDark },
 } as const;
 
-export function BigButton({ label, variant = 'yellow', onPress, style, height = 64, size = 20, testID }: {
+export function BigButton({
+  label, variant = 'yellow', onPress, style, height = 64, size = 20, testID, loading = false, disabled = false,
+}: {
   label: string; variant?: keyof typeof VARIANTS; onPress: () => void;
-  style?: StyleProp<ViewStyle>; height?: number; size?: number; testID?: string;
+  style?: StyleProp<ViewStyle>; height?: number; size?: number; testID?: string; loading?: boolean; disabled?: boolean;
 }) {
   const v = VARIANTS[variant];
   const lastPress = useRef(0);
+  const isDisabled = disabled || loading;
   return (
-    <Tap
+    <Pressable
       testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      disabled={isDisabled}
+      pressRetentionOffset={{ top: 20, bottom: 20, left: 20, right: 20 }}
       onPress={() => {
+        if (isDisabled) return;
         // A second tap from an excited finger must not open the next screen twice.
         const now = Date.now();
         if (now - lastPress.current < DOUBLE_TAP_MS) return;
         lastPress.current = now;
+        SoundService.play('tap');
+        SoundService.haptic();
         onPress();
       }}
-      accessibilityLabel={label}
-      style={[styles.big, { backgroundColor: v.bg, borderBottomColor: v.edge, minHeight: height }, style]}
+      style={({ pressed }) => [
+        styles.big,
+        { backgroundColor: v.bg, borderBottomColor: v.edge, minHeight: height },
+        variant === 'white' && styles.bigWhite,
+        pressed && !isDisabled && styles.bigPressed,
+        isDisabled && { opacity: 0.7 },
+        style,
+      ]}
     >
-      <Txt weight="black" size={size} color={v.text} style={{ textAlign: 'center' }}>{label}</Txt>
-    </Tap>
+      {loading ? (
+        <ActivityIndicator color={v.text} />
+      ) : (
+        <Txt weight="black" size={size} color={v.text} numberOfLines={1} adjustsFontSizeToFit style={{ textAlign: 'center' }}>
+          {label}
+        </Txt>
+      )}
+    </Pressable>
   );
 }
 
-export function RoundButton({ icon, onPress, label, bg = colors.white, color = colors.textDark }: {
-  icon: keyof typeof Feather.glyphMap; onPress: () => void; label: string; bg?: string; color?: string;
+export function RoundButton({
+  icon, onPress, label, bg = colors.white, color = colors.textDark, size = MIN_TOUCH, testID,
+}: {
+  icon: keyof typeof Feather.glyphMap; onPress: () => void; label: string; bg?: string; color?: string; size?: number; testID?: string;
 }) {
   return (
-    <Tap onPress={onPress} accessibilityLabel={label} style={[styles.round, { backgroundColor: bg }]}>
-      <Feather name={icon} size={26} color={color} />
+    <Tap
+      testID={testID}
+      onPress={onPress}
+      hitSlop={14}
+      accessibilityLabel={label}
+      style={[
+        styles.round,
+        { width: size, height: size, backgroundColor: bg },
+        bg === colors.white ? styles.roundLight : styles.roundTinted,
+      ]}
+    >
+      <Feather name={icon} size={Math.round(size * 0.46)} color={color} />
     </Tap>
   );
 }
@@ -168,31 +232,43 @@ export function Segmented<T extends string | number>({ options, value, onChange 
   );
 }
 
-/** Standard screen frame. `footerSpace` keeps content clear of the floating tab bar. */
-export function Screen({ children, scroll = true, footerSpace = 0, edges = ['top', 'left', 'right', 'bottom'] }: {
-  children: ReactNode; scroll?: boolean; footerSpace?: number; edges?: ('top' | 'left' | 'right' | 'bottom')[];
+/** Standard screen frame with optional sticky header and pinned bottom footer. */
+export function Screen({
+  children, scroll = true, footerSpace = 0, edges = ['top', 'left', 'right', 'bottom'], header, footer,
+}: {
+  children: ReactNode; scroll?: boolean; footerSpace?: number; edges?: readonly Edge[]; header?: ReactNode; footer?: ReactNode;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={edges}>
+    <SafeFrame edges={edges}>
+      {header ? <View style={styles.stickyHeader}>{header}</View> : null}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: spacing.xl + footerSpace }]}
+          style={{ flex: 1 }}
+          contentContainerStyle={[
+            styles.scroll,
+            header ? styles.scrollAfterHeader : null,
+            { paddingBottom: spacing.xl + footerSpace },
+          ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {children}
         </ScrollView>
-      ) : children}
-    </SafeAreaView>
+      ) : (
+        <View style={{ flex: 1 }}>{children}</View>
+      )}
+      {footer}
+    </SafeFrame>
   );
 }
 
 export function Header({ title, sub, onBack }: { title: string; sub?: string; onBack?: () => void }) {
   return (
     <View style={styles.header}>
-      {onBack ? <RoundButton icon="arrow-left" label="Back" onPress={onBack} /> : null}
+      {onBack ? <RoundButton icon="arrow-left" label="Back" onPress={onBack} testID="header-back" /> : null}
       <View style={{ flex: 1 }}>
         <Txt weight="black" size={26} numberOfLines={1} adjustsFontSizeToFit>{title}</Txt>
-        {sub ? <Txt size={15} color={colors.textMuted}>{sub}</Txt> : null}
+        {sub ? <Txt size={15} color={colors.textMuted} numberOfLines={1}>{sub}</Txt> : null}
       </View>
     </View>
   );
@@ -201,15 +277,31 @@ export function Header({ title, sub, onBack }: { title: string; sub?: string; on
 const styles = StyleSheet.create({
   big: {
     borderRadius: radii.lg, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: spacing.xl, paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, ...shadow,
+  },
+  bigWhite: {
+    borderWidth: 1.5, borderColor: colors.locked,
+  },
+  bigPressed: {
+    opacity: 0.92,
+    transform: [{ translateY: 2 }],
   },
   round: {
-    width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', ...shadow,
+    borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', ...shadow,
   },
-  card: { backgroundColor: colors.card, borderRadius: radii.lg, padding: spacing.lg, ...shadow },
+  roundLight: {
+    borderWidth: 1.5, borderColor: 'rgba(37, 119, 176, 0.12)', borderBottomWidth: 3, borderBottomColor: colors.locked,
+  },
+  roundTinted: {
+    borderBottomWidth: 3, borderBottomColor: 'rgba(30, 42, 59, 0.16)',
+  },
+  card: {
+    backgroundColor: colors.card, borderRadius: radii.lg, padding: spacing.lg,
+    borderWidth: 1, borderColor: 'rgba(37, 119, 176, 0.08)', ...shadow,
+  },
   track: { height: 12, borderRadius: radii.full, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radii.full },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: 2, borderRadius: radii.full, alignSelf: 'flex-start' },
+  chip: { paddingHorizontal: spacing.md, paddingVertical: 3, borderRadius: radii.full, alignSelf: 'flex-start' },
   toggle: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TOUCH + 8, gap: spacing.md },
   toggleIcon: {
     width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.skyBlueSoft, alignItems: 'center', justifyContent: 'center',
@@ -218,8 +310,14 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1, minHeight: MIN_TOUCH, borderRadius: radii.md + 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
   },
-  segmentOn: { backgroundColor: colors.sunshine },
+  segmentOn: { backgroundColor: colors.sunshine, ...shadow },
   screen: { flex: 1, backgroundColor: colors.background },
+  stickyHeader: {
+    paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm,
+    backgroundColor: colors.background, zIndex: 20, elevation: 4,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(37, 119, 176, 0.08)',
+  },
   scroll: { padding: spacing.lg, gap: spacing.lg },
+  scrollAfterHeader: { paddingTop: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

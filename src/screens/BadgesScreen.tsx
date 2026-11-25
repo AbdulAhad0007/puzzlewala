@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { AdBanner } from '../components/AdBanner';
 import { AppLogo } from '../components/AppLogo';
 import { Header, Screen, Txt } from '../components/ui';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
@@ -13,9 +12,15 @@ export function BadgesScreen() {
   const { solved } = useActiveProfile();
   const hindi = useAppStore((s) => s.language) === 'hi';
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <AppLogo />
-      <Header title={t('badgesTitle')} sub={t('badgesSub')} />
+    <Screen
+      edges={['top', 'left', 'right']}
+      header={(
+        <View style={{ gap: spacing.xs }}>
+          <AppLogo />
+          <Header title={t('badgesTitle')} sub={t('badgesSub')} />
+        </View>
+      )}
+    >
       <View style={styles.grid}>
         {BADGES.map((b) => {
           const on = b.earned(solved);
@@ -35,7 +40,6 @@ export function BadgesScreen() {
           );
         })}
       </View>
-      <AdBanner />
     </Screen>
   );
 }
@@ -43,8 +47,11 @@ export function BadgesScreen() {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   sticker: { width: '48.5%', minHeight: 170, borderRadius: radii.lg, padding: spacing.md, alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: colors.sunshineSoft, borderWidth: 3, borderColor: colors.sunshine, ...shadow },
-  off: { backgroundColor: colors.locked },
+  on: {
+    backgroundColor: colors.sunshineSoft, borderWidth: 3, borderColor: colors.sunshine,
+    borderBottomWidth: 5, borderBottomColor: colors.sunshineDark, ...shadow,
+  },
+  off: { backgroundColor: colors.locked, borderWidth: 1, borderColor: 'rgba(94, 107, 126, 0.14)' },
   lock: { position: 'absolute', top: 10, right: 10 },
   emoji: { fontSize: 52, lineHeight: 68 },
   center: { textAlign: 'center' },

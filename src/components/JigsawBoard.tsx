@@ -146,9 +146,10 @@ export function JigsawBoard({
 }
 
 const styles = StyleSheet.create({
-  surface: { flex: 1 },
+  surface: { flex: 1, zIndex: 1 },
   board: {
     position: 'absolute', backgroundColor: colors.white, borderRadius: radii.md, overflow: 'hidden',
+    borderWidth: 2, borderColor: 'rgba(37, 119, 176, 0.16)',
   },
   hint: { position: 'absolute', left: 16, right: 16, justifyContent: 'center' },
 });
