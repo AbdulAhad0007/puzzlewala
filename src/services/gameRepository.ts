@@ -1,7 +1,10 @@
 import { gameConfig, LOCAL_GAME_ID } from '../constants/gameConfig';
 import type { GameProgressRow, GameRewardRow, GameSessionRow, GameSettingsRow, ChildProfileRow } from '../types/database';
 import { DEFAULT_SETTINGS, type GameSettings } from '../types/game';
-import { normalizeAgeGroup, type ChildProfileInput, type ChildProfileRecord, type Gender } from '../types/profile';
+import {
+  AGE_GROUPS, effectiveAgeGroup, emptyByAgeGroup, normalizeAgeGroup,
+  type AgeGroup, type ChildProfileInput, type ChildProfileRecord, type Gender,
+} from '../types/profile';
 import type { PuzzleSessionData } from '../types/progress';
 import { newDisplayId, newUuid } from '../utils/ids';
 import { getDb, type SqlOps } from './storage/localDatabase';
@@ -84,8 +87,21 @@ export async function updateProfile(id: string, input: ChildProfileInput): Promi
   const updated = await db.tx(async (ops) => {
     const [row] = await ops.all<LocalProfileRow>('SELECT * FROM profiles WHERE id = ?', id);
     if (!row) throw new Error('Profile not found');
+    const current = toProfile(row);
+    // Preserve ownership of any pre-migration unprefixed progress rows before changing age_group.
+    if (current.ageGroup !== input.ageGroup) {
+      const legacyKey = `legacy_group:${id}`;
+      const [existingLegacy] = await ops.all<{ value: string }>('SELECT value FROM kv WHERE key = ?', legacyKey);
+      if (!existingLegacy) {
+        await ops.run(
+          'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
+          legacyKey,
+          effectiveAgeGroup(current.ageGroup),
+        );
+      }
+    }
     const next: ChildProfileRecord = {
-      ...toProfile(row),
+      ...current,
       nickname: input.nickname.trim(),
       gender: input.gender,
       ageGroup: input.ageGroup,
@@ -117,12 +133,29 @@ export async function deleteProfile(id: string): Promise<void> {
   onLocalWrite();
 }
 
+export function scopedLevelId(ageGroup: AgeGroup | null | undefined, levelId: string): string {
+  return ageGroup === undefined ? levelId : `${effectiveAgeGroup(ageGroup)}:${levelId}`;
+}
+
+export function parseScopedLevelId(storedId: string, legacyGroup: AgeGroup): { ageGroup: AgeGroup; levelId: string } {
+  for (const g of AGE_GROUPS) {
+    const prefix = `${g}:`;
+    if (storedId.startsWith(prefix)) {
+      return { ageGroup: g, levelId: storedId.slice(prefix.length) };
+    }
+  }
+  return { ageGroup: legacyGroup, levelId: storedId };
+}
+
 export interface ChildGameState {
-  /** level id -> best stars, for completed levels. */
+  /** level id -> best stars, for completed levels in the child's current age group. */
   solved: Record<string, number>;
+  /** Saved level progress kept separately per age group so switching back preserves everything. */
+  solvedByGroup: Record<AgeGroup, Record<string, number>>;
   coins: number;
   settings: GameSettings;
   session: PuzzleSessionData | null;
+  sessionsByGroup: Record<AgeGroup, PuzzleSessionData | null>;
 }
 
 function parseSettings(json: string | undefined): GameSettings {
@@ -135,11 +168,34 @@ function parseSettings(json: string | undefined): GameSettings {
   }
 }
 
-export async function loadChildState(childId: string): Promise<ChildGameState> {
+function cleanSession(raw: unknown): PuzzleSessionData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.current_level !== 'string' || !obj.current_level) return null;
+  const { by_age_group: _ignored, ...rest } = obj;
+  return rest as unknown as PuzzleSessionData;
+}
+
+export async function loadChildState(childId: string, ageGroup?: AgeGroup | null): Promise<ChildGameState> {
   const db = await getDb();
+  let resolvedGroup = ageGroup;
+  if (resolvedGroup === undefined) {
+    const [pRow] = await db.all<{ age_group: string | null }>('SELECT age_group FROM profiles WHERE id = ?', childId);
+    resolvedGroup = pRow ? normalizeAgeGroup(pRow.age_group) : null;
+  }
+  const activeGroup = effectiveAgeGroup(resolvedGroup);
+  const legacySaved = await getKv(`legacy_group:${childId}`);
+  const legacyGroup = normalizeAgeGroup(legacySaved) ?? activeGroup;
+
   const progress = await db.all<{ level_id: string; stars: number }>(
     'SELECT level_id, stars FROM progress WHERE child_id = ? AND game_id = ? AND completed = 1', childId, GAME(),
   );
+  const solvedByGroup = emptyByAgeGroup<Record<string, number>>(() => ({}));
+  for (const row of progress) {
+    const { ageGroup: rowGroup, levelId } = parseScopedLevelId(row.level_id, legacyGroup);
+    solvedByGroup[rowGroup][levelId] = Math.max(solvedByGroup[rowGroup][levelId] ?? 0, row.stars);
+  }
+
   const rewards = await db.all<{ reward_data: string }>(
     "SELECT reward_data FROM rewards WHERE child_id = ? AND game_id = ? AND reward_type = 'coins'", childId, GAME(),
   );
@@ -147,18 +203,35 @@ export async function loadChildState(childId: string): Promise<ChildGameState> {
     'SELECT settings FROM settings WHERE child_id = ? AND game_id = ?', childId, GAME(),
   );
   const [session] = await db.all<{ session_data: string }>(
-    'SELECT session_data FROM sessions WHERE child_id = ? AND game_id = ? AND is_completed = 0', childId, GAME(),
+    'SELECT session_data FROM sessions WHERE child_id = ? AND game_id = ?', childId, GAME(),
   );
   const coins = rewards.reduce((sum, r) => {
     const amount = (JSON.parse(r.reward_data) as { amount?: number }).amount;
     return sum + (typeof amount === 'number' ? amount : 0);
   }, 0);
-  const sessionData = session ? (JSON.parse(session.session_data) as PuzzleSessionData) : null;
+
+  const sessionsByGroup = emptyByAgeGroup<PuzzleSessionData | null>(() => null);
+  if (session?.session_data) {
+    try {
+      const parsed = JSON.parse(session.session_data) as Record<string, unknown>;
+      const byAge = parsed.by_age_group as Record<string, unknown> | undefined;
+      if (byAge && typeof byAge === 'object') {
+        for (const g of AGE_GROUPS) sessionsByGroup[g] = cleanSession(byAge[g]);
+      } else {
+        sessionsByGroup[legacyGroup] = cleanSession(parsed);
+      }
+    } catch {
+      /* ignore corrupt json */
+    }
+  }
+
   return {
-    solved: Object.fromEntries(progress.map((p) => [p.level_id, p.stars])),
+    solved: solvedByGroup[activeGroup],
+    solvedByGroup,
     coins,
     settings: parseSettings(settings?.settings),
-    session: sessionData?.current_level ? sessionData : null,
+    session: sessionsByGroup[activeGroup],
+    sessionsByGroup,
   };
 }
 
@@ -173,38 +246,47 @@ async function addReward(ops: SqlOps, childId: string, type: 'coins' | 'badge', 
 
 export interface CompletionInput {
   childId: string;
+  ageGroup?: AgeGroup | null;
   category: string;
   levelId: string;
   stars: number;
   coins: number;
   questBonus: number;
   badgeId?: string;
+  sessionsByGroup?: Record<AgeGroup, PuzzleSessionData | null>;
 }
 
 /** A finished puzzle: progress, rewards and session change together or not at all. */
 export async function recordCompletion(c: CompletionInput): Promise<void> {
   const db = await getDb();
   const now = nowIso();
+  const storedId = scopedLevelId(c.ageGroup, c.levelId);
   await db.tx(async (ops) => {
     await ops.run(
       `INSERT INTO progress (child_id, game_id, category, level_id, completed, stars, attempts, updated_at)
        VALUES (?, ?, ?, ?, 1, ?, 1, ?)
        ON CONFLICT (child_id, game_id, category, level_id) DO UPDATE SET
          completed = 1, stars = MAX(stars, excluded.stars), attempts = attempts + 1, updated_at = excluded.updated_at`,
-      c.childId, GAME(), c.category, c.levelId, c.stars, now,
+      c.childId, GAME(), c.category, storedId, c.stars, now,
     );
     const [row] = await ops.all<{ completed: number; stars: number; attempts: number }>(
       'SELECT completed, stars, attempts FROM progress WHERE child_id = ? AND game_id = ? AND category = ? AND level_id = ?',
-      c.childId, GAME(), c.category, c.levelId,
+      c.childId, GAME(), c.category, storedId,
     );
-    await enqueue(ops, 'progress', c.childId, `progress:${c.childId}:${c.category}:${c.levelId}`, {
-      p_child_id: c.childId, p_category: c.category, p_level_id: c.levelId,
+    await enqueue(ops, 'progress', c.childId, `progress:${c.childId}:${c.category}:${storedId}`, {
+      p_child_id: c.childId, p_category: c.category, p_level_id: storedId,
       p_completed: row.completed === 1, p_stars: row.stars, p_attempts: row.attempts, p_updated_at: now,
     });
-    await addReward(ops, c.childId, 'coins', { amount: c.coins, source: 'puzzle', level_id: c.levelId });
+    await addReward(ops, c.childId, 'coins', { amount: c.coins, source: 'puzzle', level_id: storedId });
     if (c.questBonus > 0) await addReward(ops, c.childId, 'coins', { amount: c.questBonus, source: 'daily_quest' });
-    if (c.badgeId) await addReward(ops, c.childId, 'badge', { badge_id: c.badgeId, level_id: c.levelId });
-    await writeSession(ops, c.childId, {}, true, now);
+    if (c.badgeId) await addReward(ops, c.childId, 'badge', { badge_id: c.badgeId, level_id: storedId });
+    if (c.sessionsByGroup) {
+      const anyOpen = Object.values(c.sessionsByGroup).some(Boolean);
+      const activeOpen = c.sessionsByGroup[effectiveAgeGroup(c.ageGroup)] ?? Object.values(c.sessionsByGroup).find(Boolean) ?? {};
+      await writeSession(ops, c.childId, { ...(activeOpen as object), by_age_group: c.sessionsByGroup }, !anyOpen, now);
+    } else {
+      await writeSession(ops, c.childId, {}, true, now);
+    }
   });
   onLocalWrite();
 }
@@ -222,9 +304,14 @@ async function writeSession(ops: SqlOps, childId: string, data: object, isComple
 }
 
 /** Saved on every placed piece, so a closed app or dead battery loses nothing. */
-export async function saveSession(childId: string, data: PuzzleSessionData): Promise<void> {
+export async function saveSession(
+  childId: string,
+  data: PuzzleSessionData,
+  sessionsByGroup?: Record<AgeGroup, PuzzleSessionData | null>,
+): Promise<void> {
   const db = await getDb();
-  await db.tx((ops) => writeSession(ops, childId, data, false, nowIso()));
+  const payload = sessionsByGroup ? { ...data, by_age_group: sessionsByGroup } : data;
+  await db.tx((ops) => writeSession(ops, childId, payload, false, nowIso()));
   onLocalWrite();
 }
 

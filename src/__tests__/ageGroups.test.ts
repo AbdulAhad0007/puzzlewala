@@ -5,12 +5,20 @@ import {
 } from '../config/ageGroups';
 import { gameConfig } from '../constants/gameConfig';
 import { useAppStore } from '../context/useAppStore';
-import { getPuzzle, nextPuzzleInSet, NUMBER_RANGES, numberPuzzles, puzzleIcon, SETS } from '../data/puzzles';
+import {
+  areAllLevelsCompleted, enabledSetIdsFor, firstStarterPuzzle, getPuzzle, nextPuzzleInSet,
+  NUMBER_RANGES, numberPuzzles, puzzleIcon, setEnabled, SETS,
+} from '../data/puzzles';
 import { AD_PROBE_URLS, classifyAdReachability, CONTROL_URLS, detectAdBlock, type Fetcher } from '../services/adBlockDetector';
 import { listProfiles } from '../services/gameRepository';
 import { answerLabel, buildLevelContent, levelNumberOf, pickDistractors } from '../services/levelContent';
+import { buildWritePlan, sliceStroke } from '../utils/autoWrite';
+import { numberToWords, spellAndSpeak } from '../utils/numberWords';
+import {
+  APP_SPEECH_PITCH, APP_SPEECH_RATE, nativeLanguageFor, pickVoiceForLanguage,
+} from '../utils/speechVoice';
 import { getDb, useDriverForTests, type SqlDriver } from '../services/storage/localDatabase';
-import { normalizeAgeGroup } from '../types/profile';
+import { normalizeAgeGroup, nextAgeGroupFor } from '../types/profile';
 import { makePieces, randomBoard } from '../utils/jigsaw';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -53,7 +61,7 @@ describe('age groups', () => {
     expect(gameModeFor('2-4')).toBe('listen_and_learn');
     expect(gameModeFor('4-5')).toBe('easy_puzzle');
     expect(gameModeFor('5-7')).toBe('advanced_puzzle');
-    expect(configFor('2-4')).toMatchObject({ puzzleEnabled: false, audioEnabled: true, answerOptions: 2 });
+    expect(configFor('2-4')).toMatchObject({ puzzleEnabled: false, audioEnabled: true, answerOptions: 0 });
     expect(configFor('4-5')).toMatchObject({ puzzleEnabled: true, minMissingPieces: 1 });
     expect(configFor('5-7')).toMatchObject({ puzzleEnabled: true, useExistingGameplay: true });
   });
@@ -162,38 +170,65 @@ describe('number levels (all age groups)', () => {
     expect(covered).toEqual(Array.from({ length: NUMBER_LEVEL_MAX }, (_, i) => i + 1));
   });
 
-  it.each(['2-4', '4-5', '5-7'] as const)('the image → number switch applies to %s too', (group) => {
+  it.each(['4-5', '5-7'] as const)('the image → number switch applies to %s', (group) => {
     expect(buildLevelContent(getPuzzle('numbers-30'), group).image).not.toBeNull();
     const c = buildLevelContent(getPuzzle('numbers-31'), group);
     expect(c.image).toBeNull();
     expect(c.presentation).toBe('number');
   });
+
+  it('for 2-4, numbers 1–1000 show written number names with zero counting images and spell each letter', () => {
+    const one = buildLevelContent(getPuzzle('numbers-1'), '2-4');
+    expect(one.image).toBeNull();
+    expect(one.presentation).toBe('number');
+    expect(one.correctAnswer).toBe('One');
+    expect(one.audio.text).toBe('O, N, E. One');
+
+    const n30 = buildLevelContent(getPuzzle('numbers-30'), '2-4');
+    expect(n30.image).toBeNull();
+    expect(n30.correctAnswer).toBe('Thirty');
+
+    const n1000 = buildLevelContent(getPuzzle('numbers-1000'), '2-4');
+    expect(n1000.image).toBeNull();
+    expect(n1000.correctAnswer).toBe('One Thousand');
+  });
 });
 
 describe('level content', () => {
-  it('Listen & Learn: "A for Apple" with two options, one correct, names under pictures', () => {
+  it('Watch & Learn: "A for Apple" shows auto-writing with zero choice cards', () => {
     const c = buildLevelContent(getPuzzle('alphabet-A'), '2-4', seeded(1));
     expect(c.mode).toBe('listen_and_learn');
     expect(c.audio.text).toBe('A for Apple');
     expect(c.correctAnswer).toBe('Apple');
-    expect(c.answerOptions).toHaveLength(2);
-    expect(c.answerOptions.filter((o) => o.correct)).toHaveLength(1);
-    expect(c.answerOptions.find((o) => o.correct)?.label).toBe('Apple');
+    expect(c.answerOptions).toHaveLength(0);
+    expect(c.image?.emoji).toBe('🍎');
     expect(c.missingPieces).toBe(0);
     expect(c.rewards.maxStars).toBe(3);
   });
 
-  it('every level of every set builds a valid, unambiguous question', () => {
+  it('every level of every set builds valid Watch & Learn auto-write content', () => {
     const r = seeded(9);
     for (const set of Object.values(SETS)) {
       for (const p of set.puzzles) {
         const c = buildLevelContent(p, '2-4', r);
-        expect(c.answerOptions).toHaveLength(2);
-        const [a, b] = c.answerOptions;
-        expect(a.puzzleId).not.toBe(b.puzzleId);
-        expect(a.label).not.toBe(b.label);
-        if (p.presentation === 'number') expect(c.answerOptions.every((o) => o.numeral && !o.emoji)).toBe(true);
-        else expect(c.answerOptions.every((o) => o.emoji)).toBe(true);
+        expect(c.mode).toBe('listen_and_learn');
+        expect(c.answerOptions).toHaveLength(0);
+        expect(c.missingPieces).toBe(0);
+        expect(c.audio.text.length).toBeGreaterThan(0);
+        expect(c.correctAnswer.length).toBeGreaterThan(0);
+        if (p.setId === 'numbers' || p.presentation === 'number') expect(c.image).toBeNull();
+        else expect(c.image?.emoji.length).toBeGreaterThan(0);
+
+        const target = (p.glyph ?? p.title).trim();
+        expect(target.length).toBeGreaterThan(0);
+        const plan = buildWritePlan(target);
+        expect(plan.kind).toBe('vector');
+        if (plan.kind === 'vector') {
+          expect(plan.strokes.length).toBeGreaterThan(0);
+          expect(plan.totalLen).toBeGreaterThan(0);
+          const mid = sliceStroke(plan.strokes[0], 0.5);
+          expect(mid.d.startsWith('M')).toBe(true);
+        }
       }
     }
   });
@@ -283,5 +318,124 @@ describe('ad blocker detection', () => {
       init.signal.addEventListener('abort', () => reject(new Error('aborted')));
     });
     expect(await detectAdBlock(fetcher, 50)).toBe('blocked');
+  });
+});
+
+describe('Hindi Varnmala speech selection & stroke writing', () => {
+  it('passes Android-safe primary ISO code so expo-speech does not fall back to English', () => {
+    expect(nativeLanguageFor('hi-IN', 'android')).toBe('hi');
+    expect(nativeLanguageFor('en-IN', 'android')).toBe('en');
+    expect(nativeLanguageFor('hi-IN', 'ios')).toBe('hi-IN');
+  });
+
+  it('picks a local/enhanced Hindi voice over English or network voices', () => {
+    const voices = [
+      { identifier: 'en-in-x-ene-local', language: 'en-IN', quality: 'Default' },
+      { identifier: 'hi-in-x-hia-network', language: 'hi_IN', quality: 'Default' },
+      { identifier: 'hi-in-x-hie-local', language: 'hi-IN', quality: 'Enhanced' },
+    ];
+    expect(pickVoiceForLanguage('hi-IN', voices)).toBe('hi-in-x-hie-local');
+    expect(pickVoiceForLanguage('en-IN', voices)).toBe('en-in-x-ene-local');
+  });
+
+  it('pairs the same Indian speaker persona deterministically regardless of Set order and uses one cadence', () => {
+    const unordered = [
+      { identifier: 'en-us-x-sfg-local', language: 'en-US', quality: 'Enhanced' },
+      { identifier: 'hi-in-x-hid-local', language: 'hi-IN', quality: 'Default' },
+      { identifier: 'hi-in-x-hie-local', language: 'hi-IN', quality: 'Default' },
+      { identifier: 'hi-in-x-hia-local', language: 'hi-IN', quality: 'Default' },
+      { identifier: 'en-in-x-ene-local', language: 'en-IN', quality: 'Default' },
+      { identifier: 'en-in-x-end-local', language: 'en-IN', quality: 'Default' },
+    ];
+    // Pairs en-in-x-ene with hi-in-x-hie (same warm Indian female slot 'e', ignoring en-US & male voices).
+    expect(pickVoiceForLanguage('en-IN', unordered)).toBe('en-in-x-ene-local');
+    expect(pickVoiceForLanguage('hi-IN', unordered)).toBe('hi-in-x-hie-local');
+    expect(pickVoiceForLanguage('hi-IN', [...unordered].reverse())).toBe('hi-in-x-hie-local');
+    expect(APP_SPEECH_RATE).toBeGreaterThan(0.75);
+    expect(APP_SPEECH_PITCH).toBeGreaterThanOrEqual(1);
+  });
+
+  it('provides pure Hindi Devanagari labels and stroke paths for all Swar & Vyanjan', () => {
+    const hindiSets = [...SETS.hindi.puzzles, ...SETS.vyanjan.puzzles];
+    expect(hindiSets).toHaveLength(41);
+    for (const p of hindiSets) {
+      expect(p.lang).toBe('hi-IN');
+      expect(p.title).toContain(' से ');
+      expect(p.speak).toBe(p.title);
+      expect(/[\u0900-\u097F]/.test(p.speak)).toBe(true);
+      const plan = buildWritePlan(p.glyph ?? p.title);
+      expect(plan.kind).toBe('vector');
+      if (plan.kind === 'vector') {
+        expect(plan.strokes.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+});
+
+describe('2-4 vocabulary sets, number names, and Word Builder removal', () => {
+  it('converts numbers 1 to 1000 to English words and spells letter by letter', () => {
+    expect(numberToWords(1)).toBe('One');
+    expect(numberToWords(15)).toBe('Fifteen');
+    expect(numberToWords(21)).toBe('Twenty-One');
+    expect(numberToWords(100)).toBe('One Hundred');
+    expect(numberToWords(342)).toBe('Three Hundred Forty-Two');
+    expect(numberToWords(1000)).toBe('One Thousand');
+
+    expect(spellAndSpeak('One')).toBe('O, N, E. One');
+    expect(spellAndSpeak('Lion')).toBe('L, I, O, N. Lion');
+    expect(spellAndSpeak('Twenty-One')).toBe('T, W, E, N, T, Y, O, N, E. Twenty One');
+  });
+
+  it('expands all 8 picture categories to 50 unique levels each', () => {
+    const sets = ['animals', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors'] as const;
+    for (const id of sets) {
+      expect(SETS[id].puzzles).toHaveLength(50);
+      const ids = new Set(SETS[id].puzzles.map((p) => p.id));
+      expect(ids.size).toBe(50);
+    }
+    expect(buildLevelContent(getPuzzle('animals-lion'), '2-4').audio.text).toBe('L, I, O, N. Lion');
+  });
+
+  it('removes Word Builder for ages 2-4 and 4-5 while keeping it enabled for 5-7', () => {
+    const fullCurriculum = { phonics: true, hindi: true, counting: true };
+    expect(setEnabled('words', fullCurriculum, '2-4')).toBe(false);
+    expect(setEnabled('words', fullCurriculum, '4-5')).toBe(false);
+    expect(setEnabled('alphabet', fullCurriculum, '4-5')).toBe(true);
+    expect(setEnabled('words', fullCurriculum, '5-7')).toBe(true);
+  });
+
+  it('4-5 Easy Puzzles keeps 1-30 counting numbers, spells vocabulary, and detects graduation', () => {
+    const num5 = buildLevelContent(getPuzzle('numbers-5'), '4-5');
+    expect(num5.image).toEqual({ emoji: '🌸', count: 5 });
+    expect(num5.audio.text).toBe('5 Flowers');
+
+    const lion = buildLevelContent(getPuzzle('animals-lion'), '4-5');
+    expect(lion.audio.text).toBe('L, I, O, N. Lion');
+    expect(lion.missingPieces).toBe(1);
+
+    const hindi = buildLevelContent(getPuzzle('hindi-6'), '4-5');
+    expect(hindi.audio).toEqual({ text: 'ऊ से ऊन', lang: 'hi-IN' });
+  });
+
+  it('detects completion of all enabled levels and advances age group progression', () => {
+    const fullCurriculum = { phonics: true, hindi: true, counting: true };
+    expect(nextAgeGroupFor('2-4')).toBe('4-5');
+    expect(nextAgeGroupFor('4-5')).toBe('5-7');
+    expect(nextAgeGroupFor('5-7')).toBeNull();
+    expect(nextAgeGroupFor(null)).toBe('4-5');
+
+    const toddlerSolved: Record<string, number> = {};
+    for (const id of enabledSetIdsFor(fullCurriculum, '2-4')) {
+      for (const p of SETS[id].puzzles) toddlerSolved[p.id] = 3;
+    }
+    expect(areAllLevelsCompleted(toddlerSolved, fullCurriculum, '2-4')).toBe(true);
+    expect(areAllLevelsCompleted(toddlerSolved, fullCurriculum, '4-5')).toBe(true);
+    // 5-7 still includes Word Builder, so missing words keeps 5-7 incomplete.
+    expect(areAllLevelsCompleted(toddlerSolved, fullCurriculum, '5-7')).toBe(false);
+
+    delete toddlerSolved['animals-lion'];
+    expect(areAllLevelsCompleted(toddlerSolved, fullCurriculum, '2-4')).toBe(false);
+
+    expect(firstStarterPuzzle(fullCurriculum, '4-5')).toBeDefined();
   });
 });

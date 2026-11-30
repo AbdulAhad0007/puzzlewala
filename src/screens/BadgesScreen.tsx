@@ -9,8 +9,9 @@ import { colors, radii, shadow, spacing } from '../theme/colors';
 
 export function BadgesScreen() {
   const t = useT();
-  const { solved } = useActiveProfile();
+  const { solved, ageGroup } = useActiveProfile();
   const hindi = useAppStore((s) => s.language) === 'hi';
+  const visibleBadges = ageGroup === '2-4' || ageGroup === '4-5' ? BADGES.filter((b) => b.id !== 'words') : BADGES;
   return (
     <Screen
       edges={['top', 'left', 'right']}
@@ -22,7 +23,7 @@ export function BadgesScreen() {
       )}
     >
       <View style={styles.grid}>
-        {BADGES.map((b) => {
+        {visibleBadges.map((b) => {
           const on = b.earned(solved);
           return (
             <View

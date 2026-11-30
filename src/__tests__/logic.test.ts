@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { gameConfig } from '../constants/gameConfig';
 import { isOverPlayLimit, useAppStore, FIRST_SOLVE_COINS, QUEST_REWARD, REPLAY_COINS } from '../context/useAppStore';
 import {
   alphabetPuzzles, firstOpenPuzzle, getPuzzle, levelState, nextPuzzleInSet, numberPuzzles, SETS,
@@ -126,8 +127,8 @@ describe('puzzle data', () => {
   it('has the promised counts and unique ids', () => {
     expect(alphabetPuzzles).toHaveLength(26);
     expect(numberPuzzles).toHaveLength(1000);
-    const pictures = ['animals', 'fruits', 'shapes', 'colors'] as const;
-    expect(pictures.reduce((sum, id) => sum + SETS[id].puzzles.length, 0)).toBe(40);
+    const pictures = ['animals', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors'] as const;
+    for (const id of pictures) expect(SETS[id].puzzles).toHaveLength(50);
     const all = Object.values(SETS).flatMap((s) => s.puzzles.map((p) => p.id));
     expect(new Set(all).size).toBe(all.length);
   });
@@ -252,6 +253,65 @@ describe('store on real SQLite', () => {
     expect((await loadChildState(first)).solved['alphabet-A']).toBe(3);
   });
 
+  it('keeps separate saved progress and sessions per age group across graduation, switches, and reloads', async () => {
+    const toddler = await store().createChild({ ...child, ageGroup: '2-4' });
+    store().completePuzzle('alphabet-A', 3, day(1));
+    store().completePuzzle('animals-lion', 3, day(1));
+    await settled();
+    expect(active().ageGroup).toBe('2-4');
+    expect(active().solved).toEqual({ 'alphabet-A': 3, 'animals-lion': 3 });
+
+    // Graduate to 4-5: all levels in 4-5 start fresh without erasing 2-4 progress.
+    await store().advanceAgeGroup('4-5');
+    expect(active().ageGroup).toBe('4-5');
+    expect(active().ageTier).toBe(4);
+    expect(active().solved).toEqual({});
+    expect(active().solvedByGroup['2-4']).toEqual({ 'alphabet-A': 3, 'animals-lion': 3 });
+
+    store().completePuzzle('alphabet-B', 2, day(1));
+    const session45 = {
+      current_category: 'alphabet', current_level: 'alphabet-C', placed_piece_ids: [0], remaining_piece_ids: [1, 2, 3],
+      puzzle_progress: 0.25, current_score: 3, misses: 0, cols: 2, rows: 2,
+    };
+    store().savePuzzleSession(session45);
+    await settled();
+
+    // Switch back to 2-4 and reload from SQLite: sees all 2-4 completions intact and not 4-5's.
+    await store().updateChild(toddler.id, { ...child, ageGroup: '2-4' });
+    await store().reloadFromLocal();
+    expect(store().profiles[toddler.id].ageGroup).toBe('2-4');
+    expect(store().profiles[toddler.id].solved).toEqual({ 'alphabet-A': 3, 'animals-lion': 3 });
+    expect(store().profiles[toddler.id].session).toBeNull();
+
+    // Switch forward to 4-5 again and reload: sees 4-5's own progress and saved session.
+    await store().updateChild(toddler.id, { ...child, ageGroup: '4-5' });
+    await store().reloadFromLocal();
+    expect(store().profiles[toddler.id].ageGroup).toBe('4-5');
+    expect(store().profiles[toddler.id].solved).toEqual({ 'alphabet-B': 2 });
+    expect(store().profiles[toddler.id].session).toEqual(session45);
+  });
+
+  it('pins legacy unprefixed progress rows to the original age group on first switch', async () => {
+    const toddler = await store().createChild({ ...child, ageGroup: '2-4' });
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO progress (child_id, game_id, category, level_id, completed, stars, attempts, updated_at)
+       VALUES (?, ?, 'alphabet', 'alphabet-Z', 1, 3, 1, '2026-01-01T00:00:00Z')`,
+      toddler.id,
+      gameConfig.gameId,
+    );
+    await store().reloadFromLocal();
+    expect(active().solved['alphabet-Z']).toBe(3);
+
+    await store().updateChild(toddler.id, { ...child, ageGroup: '4-5' });
+    await store().reloadFromLocal();
+    expect(active().solved).toEqual({});
+
+    await store().updateChild(toddler.id, { ...child, ageGroup: '2-4' });
+    await store().reloadFromLocal();
+    expect(active().solved['alphabet-Z']).toBe(3);
+  });
+
   it('deletes a child and falls back to another, or to onboarding when none remain', async () => {
     const first = active().id;
     const second = await store().createChild({ ...child, nickname: 'Sara' });
@@ -277,6 +337,8 @@ describe('SoundService', () => {
     SoundService.applyPrefs({ sfx: true, music: true, voice: true });
     SoundService.play('snap');
     expect(backend.playEffect).toHaveBeenCalledWith('snap');
+    SoundService.play('applause');
+    expect(backend.playEffect).toHaveBeenCalledWith('applause');
   });
 
   it('plays music only after unlock, only when on, and pauses in the background', async () => {

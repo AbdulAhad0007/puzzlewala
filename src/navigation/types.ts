@@ -1,6 +1,7 @@
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { SetId } from '../data/puzzles';
+import type { AgeGroup } from '../types/profile';
 
 /** Screens reachable inside the Home and Puzzles tabs, so the bottom bar stays visible on them. */
 export type BrowseStackParamList = {
@@ -26,6 +27,7 @@ export type RootStackParamList = {
   /** `fresh` ignores any saved session for this puzzle (Play Again). */
   PuzzleGameplay: { puzzleId: string; fresh?: boolean };
   PuzzleCompletion: { puzzleId: string; stars: number; coins: number; badgeId?: string };
+  GrandCelebration: { completedGroup: AgeGroup };
 };
 
 export type RootProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;

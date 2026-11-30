@@ -8,7 +8,9 @@ import * as repo from '../services/gameRepository';
 import { SoundService } from '../services/SoundService';
 import { syncManager, type SyncStatus } from '../services/storage/syncManager';
 import { DEFAULT_SETTINGS, type Curriculum, type GameSettings, type Language, type PlayLimit } from '../types/game';
-import type { AgeGroup, ChildProfileInput, ChildProfileRecord, Gender } from '../types/profile';
+import {
+  effectiveAgeGroup, emptyByAgeGroup, type AgeGroup, type ChildProfileInput, type ChildProfileRecord, type Gender,
+} from '../types/profile';
 import type { PuzzleSessionData } from '../types/progress';
 import type { AgeTier } from '../utils/jigsaw';
 
@@ -30,8 +32,10 @@ export interface Profile extends DailyState {
   curriculum: Curriculum;
   settings: GameSettings;
   solved: SolvedMap;
+  solvedByGroup: Record<AgeGroup, SolvedMap>;
   coins: number;
   session: PuzzleSessionData | null;
+  sessionsByGroup: Record<AgeGroup, PuzzleSessionData | null>;
 }
 
 export interface CompletionResult { stars: number; coins: number; newBadgeId?: string }
@@ -59,7 +63,10 @@ export const tierForAgeGroup = (group: AgeGroup | null): AgeTier =>
 
 const EMPTY_PROFILE: Profile = {
   id: '', displayId: '', name: '', gender: null, ageGroup: null, avatarId: null, ageTier: 4,
-  curriculum: DEFAULT_SETTINGS.curriculum, settings: DEFAULT_SETTINGS, solved: {}, coins: 0, session: null,
+  curriculum: DEFAULT_SETTINGS.curriculum, settings: DEFAULT_SETTINGS,
+  solved: {}, solvedByGroup: emptyByAgeGroup<SolvedMap>(() => ({})),
+  coins: 0,
+  session: null, sessionsByGroup: emptyByAgeGroup<PuzzleSessionData | null>(() => null),
   ...freshDaily(),
 };
 
@@ -75,8 +82,10 @@ function buildProfile(record: ChildProfileRecord, state: repo.ChildGameState, da
     curriculum: state.settings.curriculum,
     settings: state.settings,
     solved: state.solved,
+    solvedByGroup: state.solvedByGroup,
     coins: state.coins,
     session: state.session,
+    sessionsByGroup: state.sessionsByGroup,
     ...(daily ?? freshDaily()),
   };
 }
@@ -124,6 +133,7 @@ export interface AppState extends Prefs {
   reloadFromLocal: () => Promise<void>;
   createChild: (input: ChildProfileInput) => Promise<Profile>;
   updateChild: (id: string, input: ChildProfileInput) => Promise<void>;
+  advanceAgeGroup: (nextGroup: AgeGroup) => Promise<void>;
   deleteChild: (id: string) => Promise<void>;
   switchProfile: (id: string) => void;
   setPref: (patch: Partial<Prefs>) => void;
@@ -189,7 +199,7 @@ export const useAppStore = create<AppState>()(
           const { daily, activeProfileId } = get();
           const profiles: Record<string, Profile> = {};
           for (const record of records) {
-            profiles[record.id] = buildProfile(record, await repo.loadChildState(record.id), daily[record.id]);
+            profiles[record.id] = buildProfile(record, await repo.loadChildState(record.id, record.ageGroup), daily[record.id]);
           }
           const activeId = activeProfileId && profiles[activeProfileId] ? activeProfileId : (records[0]?.id ?? null);
           set({
@@ -202,7 +212,7 @@ export const useAppStore = create<AppState>()(
         createChild: async (input) => {
           const record = await repo.createProfile(input);
           await repo.saveSettings(record.id, DEFAULT_SETTINGS);
-          const profile = buildProfile(record, await repo.loadChildState(record.id), undefined);
+          const profile = buildProfile(record, await repo.loadChildState(record.id, record.ageGroup), undefined);
           set((s) => ({
             profiles: { ...s.profiles, [record.id]: profile },
             activeProfileId: record.id,
@@ -212,13 +222,37 @@ export const useAppStore = create<AppState>()(
         },
 
         updateChild: async (id, input) => {
+          const prev = get().profiles[id];
           const record = await repo.updateProfile(id, input);
+          const groupKey = effectiveAgeGroup(record.ageGroup);
           patchProfile(id, {
             name: record.nickname,
             gender: record.gender,
             ageGroup: record.ageGroup,
             avatarId: record.avatarId,
             ageTier: tierForAgeGroup(record.ageGroup),
+            ...(prev ? {
+              solved: prev.solvedByGroup[groupKey],
+              session: prev.sessionsByGroup[groupKey] ?? null,
+            } : {}),
+          });
+        },
+
+        advanceAgeGroup: async (nextGroup) => {
+          const p = activeProfile();
+          if (!p) return;
+          // Switch age group while preserving all completed levels saved in prior age groups.
+          patchProfile(p.id, {
+            ageGroup: nextGroup,
+            ageTier: tierForAgeGroup(nextGroup),
+            solved: p.solvedByGroup[nextGroup],
+            session: p.sessionsByGroup[nextGroup] ?? null,
+          });
+          await repo.updateProfile(p.id, {
+            nickname: p.name,
+            gender: p.gender,
+            ageGroup: nextGroup,
+            avatarId: p.avatarId,
           });
         },
 
@@ -258,8 +292,11 @@ export const useAppStore = create<AppState>()(
           const p = activeProfile();
           if (!p) return { stars, coins: 0 };
           const date = dateKey(now);
+          const groupKey = effectiveAgeGroup(p.ageGroup);
           const earned = p.solved[puzzleId] ? REPLAY_COINS : FIRST_SOLVE_COINS;
           const solved = { ...p.solved, [puzzleId]: Math.max(p.solved[puzzleId] ?? 0, stars) };
+          const solvedByGroup = { ...p.solvedByGroup, [groupKey]: solved };
+          const sessionsByGroup = { ...p.sessionsByGroup, [groupKey]: null };
 
           const before = new Set(earnedBadgeIds(p.solved));
           const newBadgeId = earnedBadgeIds(solved).find((id) => !before.has(id));
@@ -274,7 +311,7 @@ export const useAppStore = create<AppState>()(
             streak = p.lastPlayDate && daysBetween(p.lastPlayDate, date) === 1 ? p.streak + 1 : 1;
           }
 
-          patchProfile(p.id, { solved, coins: p.coins + earned + bonus, session: null });
+          patchProfile(p.id, { solved, solvedByGroup, coins: p.coins + earned + bonus, session: null, sessionsByGroup });
           patchDaily(p.id, {
             streak,
             lastPlayDate: date,
@@ -282,12 +319,14 @@ export const useAppStore = create<AppState>()(
           });
           inBackground(repo.recordCompletion({
             childId: p.id,
+            ageGroup: p.ageGroup,
             category: getPuzzle(puzzleId).setId,
             levelId: puzzleId,
             stars,
             coins: earned,
             questBonus: bonus,
             badgeId: newBadgeId,
+            sessionsByGroup,
           }));
           return { stars, coins: earned, newBadgeId };
         },
@@ -295,8 +334,10 @@ export const useAppStore = create<AppState>()(
         savePuzzleSession: (data) => {
           const p = activeProfile();
           if (!p) return;
-          patchProfile(p.id, { session: data });
-          inBackground(repo.saveSession(p.id, data));
+          const groupKey = effectiveAgeGroup(p.ageGroup);
+          const sessionsByGroup = { ...p.sessionsByGroup, [groupKey]: data };
+          patchProfile(p.id, { session: data, sessionsByGroup });
+          inBackground(repo.saveSession(p.id, data, sessionsByGroup));
         },
 
         addPlaySeconds: (seconds, now = new Date()) => {
@@ -320,7 +361,13 @@ export const useAppStore = create<AppState>()(
         resetProgress: () => {
           const p = activeProfile();
           if (!p) return;
-          patchProfile(p.id, { solved: {}, coins: 0, session: null });
+          patchProfile(p.id, {
+            solved: {},
+            solvedByGroup: emptyByAgeGroup<SolvedMap>(() => ({})),
+            coins: 0,
+            session: null,
+            sessionsByGroup: emptyByAgeGroup<PuzzleSessionData | null>(() => null),
+          });
           patchDaily(p.id, freshDaily());
           inBackground(repo.resetGameProgress(p.id));
         },

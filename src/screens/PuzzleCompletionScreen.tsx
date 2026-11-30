@@ -8,9 +8,9 @@ import { Confetti } from '../components/Confetti';
 import { PuzzleArt } from '../components/PuzzleArt';
 import { BigButton, Chip, RoundButton, SafeFrame, Tap, Txt } from '../components/ui';
 import { useActiveProfile, useAppStore } from '../context/useAppStore';
-import { BADGES, getPuzzle, nextPuzzleInSet, type Puzzle } from '../data/puzzles';
+import { areAllLevelsCompleted, BADGES, getPuzzle, nextPuzzleInSet, type Puzzle } from '../data/puzzles';
 import { useT } from '../hooks/useT';
-import { withName } from '../i18n/strings';
+import { strings, withName } from '../i18n/strings';
 import type { RootProps } from '../navigation/types';
 import { showInterstitialAd } from '../services/ads';
 import { SoundService } from '../services/SoundService';
@@ -61,7 +61,8 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
   useEffect(() => {
     SoundService.play('victory');
     SoundService.haptic('success');
-    SoundService.instruct(`${withName(t('greatJob'), name)} ${puzzle.speak}`, puzzle.lang);
+    const greatJobLine = strings[puzzle.lang === 'hi-IN' ? 'hi' : 'en'].greatJob;
+    SoundService.instruct(`${withName(greatJobLine, name)} ${puzzle.speak}`, puzzle.lang);
     return () => SoundService.stopSpeaking();
     // Celebrate once on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,6 +103,12 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
 
   const handleBack = () => void leaveWith(goBackSafely);
   const handleNext = () => void leaveWith(() => {
+    const latest = useAppStore.getState();
+    const active = latest.activeProfileId ? latest.profiles[latest.activeProfileId] : undefined;
+    if (active && areAllLevelsCompleted(active.solved, active.curriculum, active.ageGroup)) {
+      navigation.replace('GrandCelebration', { completedGroup: active.ageGroup ?? '4-5' });
+      return;
+    }
     if (next) navigation.replace('PuzzleGameplay', { puzzleId: next.id });
     else goBackSafely();
   });
@@ -133,7 +140,8 @@ export function PuzzleCompletionScreen({ navigation, route }: RootProps<'PuzzleC
           style={styles.say}
         >
           <Feather name="volume-2" size={24} color={colors.textDark} />
-          <Txt weight="black" size={18} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{sayItLine(puzzle)}</Txt>
+          <Txt weight="black" size={18} style={{ flex: 1, textAlign: 'center' }}>{sayItLine(puzzle)}</Txt>
+          <View style={{ width: 24 }} />
         </Tap>
         <View style={styles.rewards}>
           <Chip label={`🪙 +${coins} ${t('coinsBanked')}`} bg={colors.sunshineSoft} />
@@ -174,7 +182,8 @@ const styles = StyleSheet.create({
   art: { borderRadius: radii.xl, overflow: 'hidden', borderWidth: 5, borderColor: colors.white, ...shadow },
   say: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.skyBlueSoft,
-    borderRadius: radii.full, paddingHorizontal: spacing.xl, minHeight: 54, maxWidth: '100%',
+    borderRadius: radii.full, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs,
+    minHeight: 54, width: '100%', maxWidth: 420,
     borderWidth: 1.5, borderColor: 'rgba(37, 119, 176, 0.16)',
   },
   rewards: { gap: spacing.sm, alignItems: 'center' },

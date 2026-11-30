@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SoundService } from './SoundService';
 
 type AdsLib = typeof import('react-native-google-mobile-ads');
@@ -85,38 +85,109 @@ export function isInterstitialReady(): boolean {
   return interstitialReady;
 }
 
+const STALE_LOAD_MS = 25_000;
+let lastLoadStartedAt = 0;
+let errorRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let loadWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let consecutiveErrors = 0;
+let interstitialUnsubs: (() => void)[] = [];
+let appStateWatched = false;
+
+function ensureAppStatePreloadWatcher() {
+  if (appStateWatched) return;
+  if (typeof AppState?.addEventListener !== 'function') return;
+  appStateWatched = true;
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      preloadInterstitial();
+    }
+  });
+}
+
+function clearInterstitialTimers() {
+  if (errorRetryTimer) {
+    clearTimeout(errorRetryTimer);
+    errorRetryTimer = null;
+  }
+  if (loadWatchdogTimer) {
+    clearTimeout(loadWatchdogTimer);
+    loadWatchdogTimer = null;
+  }
+}
+
+function resetInterstitialInstance() {
+  clearInterstitialTimers();
+  for (const unsub of interstitialUnsubs) {
+    try {
+      unsub();
+    } catch {
+      // Ignore cleanup errors on already-disposed native ad instances.
+    }
+  }
+  interstitialUnsubs = [];
+  const instance = interstitialAdInstance as { removeAllListeners?: () => void } | null;
+  try {
+    instance?.removeAllListeners?.();
+  } catch {
+    // Ignore listener teardown errors on stale instances.
+  }
+  interstitialAdInstance = null;
+  interstitialReady = false;
+  interstitialLoading = false;
+  lastLoadStartedAt = 0;
+}
+
+function scheduleInterstitialPreload(delayMs: number) {
+  if (errorRetryTimer) clearTimeout(errorRetryTimer);
+  errorRetryTimer = setTimeout(() => {
+    errorRetryTimer = null;
+    preloadInterstitial();
+  }, delayMs);
+}
+
 function ensureInterstitialInstance() {
   if (!adsLib || !AD_UNITS.interstitial || interstitialAdInstance) return;
   const { InterstitialAd, AdEventType } = adsLib;
   try {
     interstitialAdInstance = InterstitialAd.createForAdRequest(AD_UNITS.interstitial, CHILD_SAFE_REQUEST);
 
-    interstitialAdInstance.addAdEventListener(AdEventType.LOADED, () => {
-      console.log('[Ads] Interstitial loaded and ready');
-      interstitialReady = true;
-      interstitialLoading = false;
-    });
+    interstitialUnsubs.push(
+      interstitialAdInstance.addAdEventListener(AdEventType.LOADED, () => {
+        console.log('[Ads] Interstitial loaded and ready');
+        clearInterstitialTimers();
+        consecutiveErrors = 0;
+        interstitialReady = true;
+        interstitialLoading = false;
+      }),
+    );
 
     interstitialAdInstance.addAdEventListener(AdEventType.OPENED, () => {
       pauseAudioForAd();
     });
 
-    interstitialAdInstance.addAdEventListener(AdEventType.CLOSED, () => {
-      console.log('[Ads] Interstitial closed');
-      interstitialReady = false;
-      interstitialLoading = false;
-      notifyAdClosed();
-      // Preload next interstitial immediately so it is ready for the next level.
-      setTimeout(() => preloadInterstitial(), 300);
-    });
+    interstitialUnsubs.push(
+      interstitialAdInstance.addAdEventListener(AdEventType.CLOSED, () => {
+        console.log('[Ads] Interstitial closed');
+        clearInterstitialTimers();
+        consecutiveErrors = 0;
+        interstitialReady = false;
+        interstitialLoading = false;
+        notifyAdClosed();
+        // Preload next interstitial right away so it is ready for the next level.
+        scheduleInterstitialPreload(100);
+      }),
+    );
 
-    interstitialAdInstance.addAdEventListener(AdEventType.ERROR, (error: unknown) => {
-      console.warn('[Ads] Interstitial failed:', error);
-      interstitialReady = false;
-      interstitialLoading = false;
-      notifyAdClosed();
-      setTimeout(() => preloadInterstitial(), 10_000);
-    });
+    interstitialUnsubs.push(
+      interstitialAdInstance.addAdEventListener(AdEventType.ERROR, (error: unknown) => {
+        console.warn('[Ads] Interstitial failed:', error);
+        consecutiveErrors += 1;
+        notifyAdClosed();
+        resetInterstitialInstance();
+        const backoffMs = consecutiveErrors >= 3 ? 20_000 : consecutiveErrors === 2 ? 12_000 : 6_000;
+        scheduleInterstitialPreload(backoffMs);
+      }),
+    );
   } catch (e) {
     console.warn('[Ads] Could not create interstitial instance:', e);
     interstitialAdInstance = null;
@@ -125,18 +196,32 @@ function ensureInterstitialInstance() {
 
 export function preloadInterstitial() {
   if (!adsLib || !AD_UNITS.interstitial) return;
+  ensureAppStatePreloadWatcher();
   if (!adsInitialized) {
     void initAds();
     return;
+  }
+  if (interstitialLoading && lastLoadStartedAt > 0 && Date.now() - lastLoadStartedAt >= STALE_LOAD_MS) {
+    resetInterstitialInstance();
   }
   ensureInterstitialInstance();
   if (!interstitialAdInstance || interstitialReady || interstitialLoading) return;
 
   try {
+    clearInterstitialTimers();
     interstitialLoading = true;
+    lastLoadStartedAt = Date.now();
+    loadWatchdogTimer = setTimeout(() => {
+      if (interstitialLoading && !interstitialReady) {
+        console.warn('[Ads] Interstitial load stalled; recreating instance');
+        resetInterstitialInstance();
+        preloadInterstitial();
+      }
+    }, STALE_LOAD_MS);
     interstitialAdInstance.load();
   } catch (e) {
     console.warn('[Ads] Could not preload interstitial:', e);
+    clearInterstitialTimers();
     interstitialLoading = false;
   }
 }
@@ -183,8 +268,9 @@ function presentLoadedInterstitial(): Promise<boolean> {
     interstitialAdInstance.show().catch((e: unknown) => {
       console.warn('[Ads] Could not show interstitial ad:', e);
       clearTimeout(safetyTimer);
-      interstitialReady = false;
       notifyAdClosed();
+      resetInterstitialInstance();
+      scheduleInterstitialPreload(300);
       resolve(false);
     });
   });
@@ -204,6 +290,9 @@ export function showInterstitialAd(_options?: { badgeUnlocked?: boolean }): Prom
 
   const run = (async (): Promise<boolean> => {
     await initAds();
+    if (interstitialLoading && lastLoadStartedAt > 0 && Date.now() - lastLoadStartedAt >= STALE_LOAD_MS) {
+      resetInterstitialInstance();
+    }
     ensureInterstitialInstance();
     if (!interstitialAdInstance) return false;
 
@@ -233,8 +322,12 @@ export function showInterstitialAd(_options?: { badgeUnlocked?: boolean }): Prom
 
       const timer = setTimeout(() => {
         console.log('[Ads] Interstitial wait timed out');
+        if (interstitialLoading && lastLoadStartedAt > 0 && Date.now() - lastLoadStartedAt >= STALE_LOAD_MS) {
+          resetInterstitialInstance();
+          scheduleInterstitialPreload(250);
+        }
         finish(false);
-      }, 3000);
+      }, 5000);
 
       unsubLoaded = interstitialAdInstance.addAdEventListener(AdEventType.LOADED, () => {
         if (settled) return;

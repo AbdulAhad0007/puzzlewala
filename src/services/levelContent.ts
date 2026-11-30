@@ -7,8 +7,13 @@ import {
   type GameMode, type NumberPresentation,
 } from '../config/ageGroups';
 import { FIRST_SOLVE_COINS_VALUE, REPLAY_COINS_VALUE } from '../constants/rewards';
-import { numberPuzzles, SETS, type Puzzle, type SpeechLang } from '../data/puzzles';
+import { numberPuzzles, SETS, type Puzzle, type SetId, type SpeechLang } from '../data/puzzles';
 import type { AgeGroup } from '../types/profile';
+import { numberToWords, spellAndSpeak } from '../utils/numberWords';
+
+const PICTURE_WORD_SETS = new Set<SetId>([
+  'animals', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors',
+]);
 
 export interface AnswerOption {
   puzzleId: string;
@@ -71,20 +76,6 @@ function questionFor(puzzle: Puzzle): string {
   }
 }
 
-const countOf = (p: Puzzle) => p.emojiCount;
-
-function optionFor(p: Puzzle, correct: boolean, presentation: NumberPresentation): AnswerOption {
-  const numberOnly = p.setId === 'numbers' && presentation === 'number';
-  return {
-    puzzleId: p.id,
-    label: answerLabel(p),
-    emoji: numberOnly || !p.emoji ? null : p.emoji,
-    count: numberOnly ? 0 : Math.max(1, countOf(p)),
-    numeral: numberOnly ? (p.glyph ?? p.short) : null,
-    correct,
-  };
-}
-
 /**
  * A wrong answer that is clearly different from the right one, but from the same topic.
  * Counting levels pick another counting level at least 2 apart, so the groups look different.
@@ -119,19 +110,25 @@ export function pickDistractors(puzzle: Puzzle, howMany: number, random: () => n
 export function buildLevelContent(puzzle: Puzzle, ageGroup: AgeGroup, random: () => number = Math.random): LevelContent {
   const cfg = configFor(ageGroup);
   const levelNumber = levelNumberOf(puzzle);
-  const presentation: NumberPresentation = puzzle.presentation ?? 'image';
-  const question = questionFor(puzzle);
+  const isToddlerNumber = cfg.mode === 'listen_and_learn' && puzzle.setId === 'numbers';
+  const presentation: NumberPresentation = isToddlerNumber ? 'number' : (puzzle.presentation ?? 'image');
+  const toddlerNumberWord = isToddlerNumber ? numberToWords(levelNumber) : '';
+  const question = isToddlerNumber ? toddlerNumberWord : questionFor(puzzle);
+  const audioText = cfg.mode === 'listen_and_learn'
+    ? isToddlerNumber
+      ? spellAndSpeak(toddlerNumberWord)
+      : PICTURE_WORD_SETS.has(puzzle.setId)
+        ? spellAndSpeak(puzzle.title)
+        : puzzle.speak
+    : cfg.mode === 'easy_puzzle'
+      ? PICTURE_WORD_SETS.has(puzzle.setId)
+        ? spellAndSpeak(puzzle.title)
+        : puzzle.speak
+      : question;
 
-  let answerOptions: AnswerOption[] = [];
-  if (cfg.mode === 'listen_and_learn') {
-    const wrong = pickDistractors(puzzle, (cfg.answerOptions ?? 2) - 1, random);
-    answerOptions = [optionFor(puzzle, true, presentation), ...wrong.map((p) => optionFor(p, false, presentation))];
-    // Shuffle so the right answer isn't always on the same side.
-    for (let i = answerOptions.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1)) % (i + 1);
-      [answerOptions[i], answerOptions[j]] = [answerOptions[j], answerOptions[i]];
-    }
-  }
+  const answerOptions: AnswerOption[] = [];
+  // Age 2-4 ("Watch & Learn") displays the animated character writing + bouncing image directly
+  // without multiple-choice quiz cards, so answerOptions stays empty for 'listen_and_learn'.
 
   let missingPieces: number | null = null;
   let puzzleDifficulty = 1;
@@ -149,11 +146,11 @@ export function buildLevelContent(puzzle: Puzzle, ageGroup: AgeGroup, random: ()
     mode: cfg.mode,
     category: puzzle.setId,
     question,
-    correctAnswer: answerLabel(puzzle),
+    correctAnswer: isToddlerNumber ? toddlerNumberWord : answerLabel(puzzle),
     answerOptions,
     image: presentation === 'number' || !puzzle.emoji ? null : { emoji: puzzle.emoji, count: Math.max(1, puzzle.emojiCount) },
     presentation,
-    audio: { text: question, lang: puzzle.lang },
+    audio: { text: audioText, lang: puzzle.lang },
     puzzleDifficulty,
     missingPieces,
     rewards: { firstSolveCoins: FIRST_SOLVE_COINS_VALUE, replayCoins: REPLAY_COINS_VALUE, maxStars: 3 },

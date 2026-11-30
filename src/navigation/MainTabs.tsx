@@ -2,7 +2,11 @@ import { Feather } from '@expo/vector-icons';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, {
+  interpolateColor, useAnimatedStyle, useSharedValue, withSpring,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
 import { Tap, Txt } from '../components/ui';
@@ -54,39 +58,75 @@ function PuzzlesStack() {
 function NavBar({ state, navigation }: BottomTabBarProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const [rowWidth, setRowWidth] = useState(0);
+  const tabCount = state.routes.length;
+  const slotWidth = tabCount > 0 ? rowWidth / tabCount : 0;
+
+  const activeProgress = useSharedValue(state.index);
+  useEffect(() => {
+    activeProgress.value = withSpring(state.index, { damping: 20, stiffness: 240, mass: 0.75 });
+  }, [state.index, activeProgress]);
+
+  const softPalette = useMemo(
+    () => state.routes.map((r) => TABS[r.name as keyof TabParamList].soft),
+    [state.routes],
+  );
+  const inputRange = useMemo(() => state.routes.map((_, i) => i), [state.routes]);
+
+  const highlightStyle = useAnimatedStyle(() => {
+    const bg = inputRange.length >= 2
+      ? interpolateColor(activeProgress.value, inputRange, softPalette)
+      : (softPalette[0] ?? colors.skyBlueSoft);
+    return {
+      opacity: slotWidth > 0 ? 1 : 0,
+      width: Math.max(0, slotWidth - 8),
+      backgroundColor: bg,
+      transform: [{ translateX: activeProgress.value * slotWidth + 4 }],
+    };
+  });
+
   return (
     <View style={styles.dock}>
       {/* One persistent anchored banner above the tab bar keeps ads visible on every browse page without scroll or reload flicker. */}
       <AdBanner reserveSpace style={styles.banner} />
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
-        {state.routes.map((route, index) => {
-          const on = state.index === index;
-          const tab = TABS[route.name as keyof TabParamList];
-          return (
-            <Tap
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={t(tab.label)}
-              testID={`tab-${route.name}`}
-              onPress={() => {
-                if (!on) navigation.navigate(route.name);
-                // Tapping the open tab again goes back to its first screen.
-                else if (route.state?.key && (route.state.index ?? 0) > 0) {
-                  navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
-                }
-              }}
-              style={styles.tab}
-            >
-              <View style={[styles.pill, on && { backgroundColor: tab.soft }]}>
-                <Feather name={tab.icon} size={24} color={on ? tab.tint : colors.lockedText} />
-              </View>
-              <Txt weight={on ? 'black' : 'bold'} size={12} color={on ? tab.tint : colors.lockedText} numberOfLines={1}>
-                {t(tab.label)}
-              </Txt>
-            </Tap>
-          );
-        })}
+        <View
+          style={styles.tabsRow}
+          onLayout={(e) => {
+            const w = e.nativeEvent.layout.width;
+            setRowWidth((prev) => (prev === w ? prev : w));
+          }}
+        >
+          <Animated.View pointerEvents="none" style={[styles.highlighter, highlightStyle]} />
+          {state.routes.map((route, index) => {
+            const on = state.index === index;
+            const tab = TABS[route.name as keyof TabParamList];
+            return (
+              <Tap
+                key={route.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={t(tab.label)}
+                testID={`tab-${route.name}`}
+                onPress={() => {
+                  if (!on) navigation.navigate(route.name);
+                  // Tapping the open tab again goes back to its first screen.
+                  else if (route.state?.key && (route.state.index ?? 0) > 0) {
+                    navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
+                  }
+                }}
+                style={styles.tab}
+              >
+                <View style={styles.pill}>
+                  <Feather name={tab.icon} size={23} color={on ? tab.tint : colors.lockedText} />
+                </View>
+                <Txt weight={on ? 'black' : 'bold'} size={12} color={on ? tab.tint : colors.lockedText} numberOfLines={1}>
+                  {t(tab.label)}
+                </Txt>
+              </Tap>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -120,8 +160,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   bar: {
-    flexDirection: 'row', backgroundColor: colors.card, paddingTop: 6, paddingHorizontal: 8,
+    backgroundColor: colors.card,
+    paddingTop: 6,
+    paddingHorizontal: 8,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 54 },
-  pill: { width: 60, height: 34, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
+  tabsRow: {
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  highlighter: {
+    position: 'absolute',
+    left: 0,
+    top: 2,
+    bottom: 2,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 119, 176, 0.1)',
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    minHeight: 54,
+    paddingVertical: 4,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  pill: { height: 28, alignItems: 'center', justifyContent: 'center' },
 });

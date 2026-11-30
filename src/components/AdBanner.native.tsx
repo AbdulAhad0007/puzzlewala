@@ -1,11 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AD_UNITS, adsLib, CHILD_SAFE_REQUEST, initAds, isAdsInitialized } from '../services/ads';
 
-/** Approximate anchored adaptive banner height for the device width so reserved slots never jump. */
-function estimatedBannerHeight(width: number): number {
+const bannerHeightCache = new Map<number, number>();
+
+/** Conservative anchored adaptive banner height for the device width so reserved slots never jump upward. */
+export function estimatedBannerHeight(width: number): number {
   const clamped = Math.max(320, Math.min(width, 468));
-  return Math.max(52, Math.round((clamped * 50) / 320));
+  return Math.max(60, Math.round((clamped * 50) / 300));
+}
+
+export function resolveBannerSlotHeight(width: number, measuredHeight?: number | null): number {
+  const baseline = estimatedBannerHeight(width);
+  const bannerWidth = Math.max(320, Math.floor(width));
+  const candidate = measuredHeight && measuredHeight > 0 ? measuredHeight : bannerHeightCache.get(bannerWidth);
+  return candidate ? Math.max(baseline, Math.ceil(candidate)) : baseline;
+}
+
+function BannerRetryWatcher({ onForegroundRetry }: { onForegroundRetry: () => void }) {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') onForegroundRetry();
+    });
+    return () => sub.remove();
+  }, [onForegroundRetry]);
+  return null;
 }
 
 /**
@@ -43,20 +62,34 @@ export function AdBanner({ style, reserveSpace = false }: {
     };
   }, []);
 
+  const retryNow = useCallback(() => {
+    if (retryTimer.current) {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    }
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
   if (!adsLib || !AD_UNITS.banner) return null;
 
-  const slotHeight = loadedHeight ?? estimatedBannerHeight(width);
-  const minHeight = reserveSpace ? slotHeight : loadedHeight ?? 0;
+  const bannerWidth = Math.max(320, Math.floor(width));
+  const slotHeight = resolveBannerSlotHeight(width, loadedHeight);
+  const slotStyle = reserveSpace ? { height: slotHeight, minHeight: slotHeight } : { minHeight: loadedHeight ?? 0 };
 
   if (!sdkReady || (failed && !reserveSpace)) {
-    return reserveSpace ? <View style={[styles.wrap, { minHeight }, style]} /> : null;
+    return (
+      <>
+        {failed ? <BannerRetryWatcher onForegroundRetry={retryNow} /> : null}
+        {reserveSpace ? <View style={[styles.wrap, slotStyle, style]} /> : null}
+      </>
+    );
   }
 
   const { BannerAd, BannerAdSize } = adsLib;
-  const bannerWidth = Math.max(320, Math.floor(width));
 
   return (
-    <View style={[styles.wrap, { minHeight }, style]}>
+    <View style={[styles.wrap, slotStyle, style]}>
       {!failed ? (
         <BannerAd
           key={`${AD_UNITS.banner}-${attempt}`}
@@ -66,7 +99,11 @@ export function AdBanner({ style, reserveSpace = false }: {
           requestOptions={CHILD_SAFE_REQUEST}
           onAdLoaded={(dims) => {
             setFailed(false);
-            if (dims?.height && dims.height > 0) setLoadedHeight(dims.height);
+            if (dims?.height && dims.height > 0) {
+              const stableHeight = Math.max(estimatedBannerHeight(width), Math.ceil(dims.height));
+              bannerHeightCache.set(bannerWidth, stableHeight);
+              setLoadedHeight(stableHeight);
+            }
           }}
           onAdFailedToLoad={(error) => {
             console.warn('[Ads] banner failed:', error);
@@ -74,12 +111,13 @@ export function AdBanner({ style, reserveSpace = false }: {
             const delay = attempt < 2 ? 6000 : 18_000;
             if (retryTimer.current) clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(() => {
-              setFailed(false);
-              setAttempt((n) => n + 1);
+              retryNow();
             }, delay);
           }}
         />
-      ) : null}
+      ) : (
+        <BannerRetryWatcher onForegroundRetry={retryNow} />
+      )}
     </View>
   );
 }

@@ -11,11 +11,30 @@ import { colors, fonts, MIN_TOUCH, radii, shadow, spacing } from '../theme/color
 type Weight = keyof typeof fonts;
 type Edge = 'top' | 'left' | 'right' | 'bottom';
 
-export function Txt({ weight = 'medium', size = 16, color = colors.textDark, style, ...rest }:
+const DEVANAGARI_RE = /[\u0900-\u097F]/;
+
+function hasDevanagari(node: ReactNode): boolean {
+  if (typeof node === 'string') return DEVANAGARI_RE.test(node);
+  if (Array.isArray(node)) return node.some(hasDevanagari);
+  return false;
+}
+
+const FONT_WEIGHTS: Record<Weight, TextStyle['fontWeight']> = {
+  regular: '400',
+  medium: '600',
+  bold: '700',
+  black: '800',
+};
+
+export function Txt({ weight = 'medium', size = 16, color = colors.textDark, style, children, ...rest }:
   TextProps & { weight?: Weight; size?: number; color?: string }) {
-  // Line height is roomy because Devanagari marks sit above and below the line.
-  const base: TextStyle = { fontFamily: fonts[weight], fontSize: size, color, lineHeight: size * 1.45 };
-  return <Text maxFontSizeMultiplier={1.3} {...rest} style={[base, style]} />;
+  // Baloo 2 only ships Latin glyphs; letting Android fall back cleanly with native fontWeight avoids
+  // truncated/mismeasured Devanagari runs (e.g. inside flex pills).
+  const isHindi = hasDevanagari(children);
+  const base: TextStyle = isHindi
+    ? { fontWeight: FONT_WEIGHTS[weight], fontSize: size, color, lineHeight: size * 1.48 }
+    : { fontFamily: fonts[weight], fontSize: size, color, lineHeight: size * 1.45 };
+  return <Text maxFontSizeMultiplier={1.3} {...rest} style={[base, style]}>{children}</Text>;
 }
 
 /**

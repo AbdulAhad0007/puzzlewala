@@ -23,6 +23,8 @@ interface Props {
   trayScale: number;
   /** Drop tolerance in px. */
   snapThreshold?: number;
+  /** Draw giant glyph over soft picture backdrop (ages 4-5). */
+  prominentGlyph?: boolean;
   placed: boolean;
   onLift: () => void;
   onPlaced: (id: number) => void;
@@ -30,7 +32,7 @@ interface Props {
 }
 
 export const DraggablePiece = memo(function DraggablePiece({
-  puzzle, piece, grid, cell, home, target, trayScale, snapThreshold = SNAP_THRESHOLD, placed, onLift, onPlaced, onMissed,
+  puzzle, piece, grid, cell, home, target, trayScale, snapThreshold = SNAP_THRESHOLD, prominentGlyph = false, placed, onLift, onPlaced, onMissed,
 }: Props) {
   const margin = cell * MARGIN_RATIO;
   const outer = cell + margin * 2;
@@ -113,7 +115,7 @@ export const DraggablePiece = memo(function DraggablePiece({
           </Defs>
           {placed ? null : <Path d={path} fill={colors.skyBlueDark} opacity={0.18} transform={`translate(${cell * 0.012} ${cell * 0.035})`} />}
           <G clipPath={`url(#${clipId})`}>
-            <PuzzleArt puzzle={puzzle} w={grid.cols * cell} h={grid.rows * cell} gradientId={`art-${piece.id}`} />
+            <PuzzleArt puzzle={puzzle} w={grid.cols * cell} h={grid.rows * cell} gradientId={`art-${piece.id}`} prominentGlyph={prominentGlyph} />
           </G>
           <Path d={path} fill="none" stroke={colors.white} strokeWidth={2.5} />
         </Svg>

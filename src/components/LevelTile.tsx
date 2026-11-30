@@ -5,11 +5,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { puzzleIcon, type LevelState, type Puzzle } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { colors, radii, shadow } from '../theme/colors';
+import { ShapeGraphic } from './ShapeGraphic';
 import { Stars, Tap, Txt } from './ui';
 
 /** One level: completed (check + stars), active (pulsing "Play!"), or locked (friendly silhouette). */
-export function LevelTile({ puzzle, state, stars, caption, onPlay, style }: {
-  puzzle: Puzzle; state: LevelState; stars: number; caption: string;
+export function LevelTile({ puzzle, state, stars, caption, iconOverride, onPlay, style }: {
+  puzzle: Puzzle; state: LevelState; stars: number; caption: string; iconOverride?: string;
   onPlay: () => void; style?: object;
 }) {
   const t = useT();
@@ -42,7 +43,19 @@ export function LevelTile({ puzzle, state, stars, caption, onPlay, style }: {
           <View style={styles.check}><Feather name="check" size={14} color={colors.white} /></View>
         ) : null}
         {locked ? <View style={styles.check2}><Feather name="lock" size={13} color={colors.lockedText} /></View> : null}
-        <Text style={[styles.emoji, puzzle.presentation === 'number' && styles.numeral, locked && styles.silhouette]}>{puzzleIcon(puzzle)}</Text>
+        {iconOverride ? (
+          <Text style={[styles.emoji, styles.numeral, locked && styles.silhouette]}>{iconOverride}</Text>
+        ) : puzzle.shapeKind ? (
+          <View style={[styles.iconBox, locked && styles.silhouette]}>
+            <ShapeGraphic kind={puzzle.shapeKind} fill={puzzle.hex ?? colors.skyBlueDark} size={38} />
+          </View>
+        ) : puzzle.hex ? (
+          <View style={[styles.iconBox, locked && styles.silhouette]}>
+            <View style={[styles.swatch, { backgroundColor: puzzle.hex }]} />
+          </View>
+        ) : (
+          <Text style={[styles.emoji, puzzle.presentation === 'number' && styles.numeral, locked && styles.silhouette]}>{puzzleIcon(puzzle)}</Text>
+        )}
         <Txt weight="black" size={caption.length > 3 ? 16 : 20} numberOfLines={1} adjustsFontSizeToFit
           color={locked ? colors.lockedText : colors.textDark}>
           {caption}
@@ -77,6 +90,11 @@ const styles = StyleSheet.create({
   },
   check2: { position: 'absolute', top: 8, right: 8 },
   emoji: { fontSize: 34, lineHeight: 44 },
+  iconBox: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  swatch: {
+    width: 38, height: 38, borderRadius: 19,
+    borderWidth: 2.5, borderColor: 'rgba(30, 42, 59, 0.22)',
+  },
   numeral: { fontWeight: '800', color: colors.textDark },
   silhouette: { opacity: 0.28 },
   foot: { height: 24, alignItems: 'center', justifyContent: 'center' },

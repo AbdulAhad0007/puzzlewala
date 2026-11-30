@@ -8,12 +8,14 @@ import { configFor } from '../config/ageGroups';
 import { dateKey, QUEST_GOAL, useActiveProfile } from '../context/useAppStore';
 import { avatarEmoji } from '../data/avatars';
 import {
-  countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, MORE_SETS, puzzleIcon, setEnabled, type Puzzle, type SetId,
+  areAllLevelsCompleted, countStars, firstOpenPuzzle, getPuzzle, HOME_SETS, MORE_SETS, puzzleIcon, setEnabled,
+  type Puzzle, type SetId,
 } from '../data/puzzles';
 import { useT } from '../hooks/useT';
 import { withName } from '../i18n/strings';
 import type { BrowseProps } from '../navigation/types';
 import { colors, radii, shadow, spacing } from '../theme/colors';
+import { numberToWords } from '../utils/numberWords';
 
 export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
   const t = useT();
@@ -21,14 +23,14 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
   const { solved, curriculum } = profile;
   const mode = configFor(profile.ageGroup);
 
-  const sets = HOME_SETS.filter((id) => setEnabled(id, curriculum));
-  const extraSets = MORE_SETS.filter((id) => setEnabled(id, curriculum));
+  const sets = HOME_SETS.filter((id) => setEnabled(id, curriculum, profile.ageGroup));
+  const extraSets = MORE_SETS.filter((id) => setEnabled(id, curriculum, profile.ageGroup));
 
   let sessionPuzzle: Puzzle | undefined;
   if (profile.session) {
     try {
       const candidate = getPuzzle(profile.session.current_level);
-      if (setEnabled(candidate.setId, curriculum)) sessionPuzzle = candidate;
+      if (setEnabled(candidate.setId, curriculum, profile.ageGroup)) sessionPuzzle = candidate;
     } catch {
       sessionPuzzle = undefined;
     }
@@ -41,6 +43,8 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
 
   const today = profile.today.date === dateKey() ? profile.today : null;
   const questCount = Math.min(today?.solved ?? 0, QUEST_GOAL);
+
+  const allMastered = areAllLevelsCompleted(solved, curriculum, profile.ageGroup);
 
   const open = (id: SetId) => {
     if (id === 'alphabet') navigation.navigate('AlphabetLevels');
@@ -74,18 +78,42 @@ export function HomeScreen({ navigation }: BrowseProps<'HomeMain'>) {
         </View>
       </View>
 
-      {next ? (
-        <Tap testID="resume" accessibilityLabel={`${t('resumeJourney')}: ${next.title}`} onPress={() => navigation.navigate('PuzzleGameplay', { puzzleId: next.id })}>
-          <LinearGradient colors={[colors.skyBlueSoft, colors.lavenderSoft]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-            <View style={styles.heroArt}><Text style={styles.heroEmoji}>{puzzleIcon(next)}</Text></View>
+      {allMastered ? (
+        <Tap
+          testID="graduate-banner"
+          accessibilityLabel={t('allLevelsMastered')}
+          onPress={() => navigation.navigate('GrandCelebration', { completedGroup: profile.ageGroup ?? '2-4' })}
+        >
+          <LinearGradient colors={[colors.sunshineSoft, colors.candyPinkSoft]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+            <View style={styles.heroArt}><Text style={styles.heroEmoji}>🏆</Text></View>
             <View style={{ flex: 1 }}>
-              <Txt weight="bold" size={14} color={colors.textDark}>{t('resumeJourney')}</Txt>
-              <Txt weight="black" size={22} color={colors.textDark} numberOfLines={1} adjustsFontSizeToFit>{next.title}</Txt>
+              <Txt weight="black" size={18} color={colors.textDark}>{t('grandTitle')}</Txt>
+              <Txt weight="bold" size={14} color={colors.candyPinkDark}>{t('allLevelsMastered')}</Txt>
             </View>
-            <View style={styles.playCircle}><Feather name="play" size={26} color={colors.textDark} style={{ marginLeft: 3 }} /></View>
+            <View style={styles.playCircle}><Feather name="arrow-right" size={26} color={colors.textDark} /></View>
           </LinearGradient>
         </Tap>
       ) : null}
+
+      {next ? (() => {
+        const isToddlerNumber = profile.ageGroup === '2-4' && next.setId === 'numbers';
+        const heroTitle = isToddlerNumber ? numberToWords(Number(next.short)) : next.title;
+        const heroVisual = isToddlerNumber ? next.short : puzzleIcon(next);
+        return (
+          <Tap testID="resume" accessibilityLabel={`${t('resumeJourney')}: ${heroTitle}`} onPress={() => navigation.navigate('PuzzleGameplay', { puzzleId: next.id })}>
+            <LinearGradient colors={[colors.skyBlueSoft, colors.lavenderSoft]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+              <View style={styles.heroArt}>
+                <Text style={[styles.heroEmoji, isToddlerNumber && { fontSize: 24 }]}>{heroVisual}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt weight="bold" size={14} color={colors.textDark}>{t('resumeJourney')}</Txt>
+                <Txt weight="black" size={22} color={colors.textDark} numberOfLines={1} adjustsFontSizeToFit>{heroTitle}</Txt>
+              </View>
+              <View style={styles.playCircle}><Feather name="play" size={26} color={colors.textDark} style={{ marginLeft: 3 }} /></View>
+            </LinearGradient>
+          </Tap>
+        );
+      })() : null}
 
       <Txt weight="black" size={20}>{t('pickPuzzle')}</Txt>
       <View style={styles.grid}>

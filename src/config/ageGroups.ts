@@ -28,10 +28,10 @@ export interface AgeGroupConfig {
 export const ageGroupConfig: Record<AgeGroup, AgeGroupConfig> = {
   '2-4': {
     mode: 'listen_and_learn',
-    emoji: '👂',
+    emoji: '✏️',
     puzzleEnabled: false,
     audioEnabled: true,
-    answerOptions: 2,
+    answerOptions: 0,
   },
   '4-5': {
     mode: 'easy_puzzle',

@@ -75,7 +75,7 @@ export async function rescheduleReminders(now: Date = new Date()) {
     questGoal: QUEST_GOAL,
     sessionTitle,
     solved: profile.solved,
-    sets: [...HOME_SETS, ...MORE_SETS].filter((id) => setEnabled(id, profile.curriculum)),
+    sets: [...HOME_SETS, ...MORE_SETS].filter((id) => setEnabled(id, profile.curriculum, profile.ageGroup)),
     overLimitToday: isOverPlayLimit(profile, state.playLimit, now),
     setName: (id) => strings[lang][setKey(id)],
   }, now);

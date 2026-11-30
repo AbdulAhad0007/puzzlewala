@@ -7,6 +7,7 @@ import { firstOpenPuzzle, levelState, NUMBER_RANGES, numberPuzzles, solvedCount 
 import { useT } from '../hooks/useT';
 import type { BrowseProps } from '../navigation/types';
 import { colors, MIN_TOUCH, radii, shadow, spacing } from '../theme/colors';
+import { numberToWords } from '../utils/numberWords';
 
 /** Opens on the range holding the child's next level, so 1000 levels never mean scrolling. */
 function startingRange(solved: Record<string, number>) {
@@ -17,7 +18,8 @@ function startingRange(solved: Record<string, number>) {
 
 export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
   const t = useT();
-  const { id: profileId, solved } = useActiveProfile();
+  const { id: profileId, solved, ageGroup } = useActiveProfile();
+  const isToddler = ageGroup === '2-4';
   const [selection, setSelection] = useState<{ profileId: string; key: string }>(() => ({
     profileId,
     key: startingRange(solved),
@@ -68,7 +70,8 @@ export function NumbersCategoryScreen({ navigation }: BrowseProps<'Numbers'>) {
             puzzle={p}
             state={levelState(p, solved)}
             stars={solved[p.id] ?? 0}
-            caption={p.title}
+            iconOverride={isToddler ? p.short : undefined}
+            caption={isToddler ? numberToWords(Number(p.short)) : p.title}
             style={styles.tile}
             onPlay={() => navigation.navigate('PuzzleGameplay', { puzzleId: p.id })}
           />

@@ -1,14 +1,14 @@
-import { Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { memo } from 'react';
+import { Circle, Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { Puzzle } from '../data/puzzles';
 import { colors, fonts } from '../theme/colors';
+import { ShapeGraphicContent } from './ShapeGraphic';
 
 /** Lays out n emoji in tidy rows that fill the free area. */
 function emojiGrid(count: number, w: number, top: number, h: number) {
   const fit = (cols: number) => Math.min(w / (cols + 0.35), h / (Math.ceil(count / cols) + 0.2));
   let perRow = count <= 1 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5;
   if (count > 10) {
-    // Bigger counts: pick the column count that gives the largest emoji in the free area.
     for (let cols = 1; cols <= count; cols++) if (fit(cols) > fit(perRow)) perRow = cols;
   }
   const rows = Math.ceil(count / perRow);
@@ -29,13 +29,14 @@ function emojiGrid(count: number, w: number, top: number, h: number) {
 /**
  * Artwork in board coordinates. Each piece draws this same artwork through its own clip path,
  * so finished pieces line up into one seamless picture.
+ * When `prominentGlyph` is true (ages 4-5), letter/glyph puzzles center the giant character
+ * right over a soft background image (e.g. big "B" with faded Ball behind it).
  */
-export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId }: {
-  puzzle: Puzzle; w: number; h: number; gradientId: string;
+export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId, prominentGlyph = false }: {
+  puzzle: Puzzle; w: number; h: number; gradientId: string; prominentGlyph?: boolean;
 }) {
   const glyph = puzzle.glyph;
   if (puzzle.presentation === 'number' && glyph) {
-    // Number-only levels (31+): one big numeral, no picture.
     const numeralSize = Math.min(w / (glyph.length * 0.62 + 0.3), h * 0.62);
     return (
       <G>
@@ -61,7 +62,83 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId }: {
       </G>
     );
   }
-  // Long glyphs, and pictures with many emoji, put the glyph in a band on top so it never covers them.
+
+  // Prominent letter/character focus with soft picture backdrop (e.g. 4-5 "B" over Ball background).
+  const heroLetter = Boolean(prominentGlyph && glyph && puzzle.setId !== 'numbers' && puzzle.emojiCount === 1);
+  if (heroLetter && glyph) {
+    const isDevanagari = /[\u0900-\u097F]/.test(glyph);
+    const letterSize = Math.min(w / (glyph.length * 0.72 + 0.3), h * 0.56);
+    return (
+      <G>
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={puzzle.art[0]} />
+            <Stop offset="1" stopColor={puzzle.art[1]} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={h} fill={`url(#${gradientId})`} />
+        <SvgText x={w / 2} y={h / 2 + h * 0.25} fontSize={h * 0.68} textAnchor="middle" opacity={0.28}>
+          {puzzle.emoji}
+        </SvgText>
+        <SvgText
+          x={w / 2}
+          y={h / 2 + letterSize * 0.34}
+          fontSize={letterSize}
+          fontFamily={isDevanagari ? undefined : fonts.black}
+          fontWeight={isDevanagari ? '800' : undefined}
+          textAnchor="middle"
+          fill={colors.textDark}
+          stroke={colors.white}
+          strokeWidth={Math.max(2.5, letterSize * 0.045)}
+        >
+          {glyph}
+        </SvgText>
+      </G>
+    );
+  }
+
+  // Shapes: render vector geometry cleanly on jigsaw boards too.
+  if (puzzle.shapeKind) {
+    const pad = Math.min(w, h) * 0.12;
+    const scale = (Math.min(w, h) - pad * 2) / 100;
+    const tx = (w - 100 * scale) / 2;
+    const ty = (h - 100 * scale) / 2;
+    return (
+      <G>
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={puzzle.art[0]} />
+            <Stop offset="1" stopColor={puzzle.art[1]} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={h} fill={`url(#${gradientId})`} />
+        <G transform={`translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${scale.toFixed(3)})`}>
+          <ShapeGraphicContent kind={puzzle.shapeKind} fill={puzzle.hex ?? colors.skyBlueDark} />
+        </G>
+      </G>
+    );
+  }
+
+  // Colors: vivid paint circle filled with exact color hex + accent emoji.
+  if (puzzle.hex) {
+    const r = Math.min(w, h) * 0.33;
+    return (
+      <G>
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={puzzle.art[0]} />
+            <Stop offset="1" stopColor={puzzle.art[1]} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={w} height={h} fill={`url(#${gradientId})`} />
+        <Circle cx={w / 2} cy={h / 2} r={r} fill={puzzle.hex} stroke={colors.white} strokeWidth={Math.max(3, r * 0.09)} />
+        <SvgText x={w / 2 + r * 0.65} y={h / 2 + r * 0.82} fontSize={r * 0.56} textAnchor="middle">
+          {puzzle.emoji}
+        </SvgText>
+      </G>
+    );
+  }
+
   const wide = (glyph?.length ?? 0) > 2 || (!!glyph && puzzle.emojiCount > 10);
   const glyphSize = Math.min(w / (glyph ? glyph.length * 0.72 : 1), h * (wide ? 0.22 : 0.3));
   const top = glyph ? (wide ? glyphSize * 1.2 : 0) : 0;
@@ -91,7 +168,8 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId }: {
           x={wide ? w / 2 : glyphSize * 0.62}
           y={glyphSize * 1.02}
           fontSize={glyphSize}
-          fontFamily={fonts.black}
+          fontFamily={/[\u0900-\u097F]/.test(glyph) ? undefined : fonts.black}
+          fontWeight={/[\u0900-\u097F]/.test(glyph) ? '800' : undefined}
           textAnchor="middle"
           fill={colors.textDark}
           stroke={colors.white}

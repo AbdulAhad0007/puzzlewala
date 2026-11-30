@@ -4,6 +4,20 @@ export type Gender = 'girl' | 'boy' | 'other';
 
 export const AGE_GROUPS: readonly AgeGroup[] = ['2-4', '4-5', '5-7'];
 
+export const effectiveAgeGroup = (group: AgeGroup | null | undefined): AgeGroup => group ?? '5-7';
+
+export function emptyByAgeGroup<T>(init: () => T): Record<AgeGroup, T> {
+  return { '2-4': init(), '4-5': init(), '5-7': init() };
+}
+
+/** Returns the next age group up for graduation, or null once 5-7 is mastered. */
+export function nextAgeGroupFor(group: AgeGroup | null): AgeGroup | null {
+  if (group === '2-4') return '4-5';
+  if (group === '4-5') return '5-7';
+  if (group === '5-7') return null;
+  return '4-5';
+}
+
 /**
  * Profiles saved before the three-group update used '3-4' and '5-6'. They are read as the
  * closest new group, so existing children keep their progress and get a valid mode.

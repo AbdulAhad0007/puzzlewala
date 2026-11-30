@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ChildProfileScreen } from '../screens/onboarding/ChildProfileScreen';
 import { ProfileCreatedScreen } from '../screens/onboarding/ProfileCreatedScreen';
+import { GrandCelebrationScreen } from '../screens/GrandCelebrationScreen';
 import { PuzzleCompletionScreen } from '../screens/PuzzleCompletionScreen';
 import { PuzzleGameplayScreen } from '../screens/PuzzleGameplayScreen';
 import { SplashScreen } from '../screens/SplashScreen';
@@ -19,6 +20,7 @@ export function RootNavigator() {
       {/* Swiping back would fight with dragging pieces. */}
       <Stack.Screen name="PuzzleGameplay" component={PuzzleGameplayScreen} options={{ gestureEnabled: false }} />
       <Stack.Screen name="PuzzleCompletion" component={PuzzleCompletionScreen} options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="GrandCelebration" component={GrandCelebrationScreen} options={{ animation: 'fade', gestureEnabled: false }} />
     </Stack.Navigator>
   );
 }

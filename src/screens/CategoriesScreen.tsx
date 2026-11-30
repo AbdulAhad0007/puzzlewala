@@ -10,8 +10,8 @@ import { spacing } from '../theme/colors';
 /** The sets that aren't on Home. Home links here with "More Puzzles". */
 export function CategoriesScreen({ navigation }: BrowseProps<'PuzzlesMain'>) {
   const t = useT();
-  const { solved, curriculum } = useActiveProfile();
-  const sets = MORE_SETS.filter((id) => setEnabled(id, curriculum));
+  const { solved, curriculum, ageGroup } = useActiveProfile();
+  const sets = MORE_SETS.filter((id) => setEnabled(id, curriculum, ageGroup));
 
   return (
     <Screen edges={['top', 'left', 'right']} header={<Header title={t('morePuzzles')} sub={t('toyBoxSub')} />}>

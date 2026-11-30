@@ -28,13 +28,15 @@ interface Props {
   snapThreshold?: number;
   /** How visible the picture is on the empty board. Defaults to the original 0.14. */
   ghostOpacity?: number;
+  /** Highlight giant letter/glyph over soft picture backdrop (ages 4-5). */
+  prominentGlyph?: boolean;
   onProgress: (placed: number[], total: number, misses: number) => void;
   onMiss: () => void;
   onComplete: (misses: number) => void;
 }
 
 export function JigsawBoard({
-  puzzle, grid, prefilled, initialMisses = 0, snapThreshold = SNAP_THRESHOLD, ghostOpacity = 0.14, showClue, hint, onProgress, onMiss, onComplete,
+  puzzle, grid, prefilled, initialMisses = 0, snapThreshold = SNAP_THRESHOLD, ghostOpacity = 0.14, prominentGlyph = false, showClue, hint, onProgress, onMiss, onComplete,
 }: Props) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [placed, setPlaced] = useState<ReadonlySet<number>>(() => new Set(prefilled));
@@ -100,7 +102,7 @@ export function JigsawBoard({
           >
             <Svg width={layout.boardW} height={layout.boardH}>
               <G opacity={showClue ? 0.6 : ghostOpacity}>
-                <PuzzleArt puzzle={puzzle} w={layout.boardW} h={layout.boardH} gradientId="ghost" />
+                <PuzzleArt puzzle={puzzle} w={layout.boardW} h={layout.boardH} gradientId="ghost" prominentGlyph={prominentGlyph} />
               </G>
               {pieces.map((p) => (
                 <Path
@@ -132,6 +134,7 @@ export function JigsawBoard({
                 home={trayIndex >= 0 ? trayCenter(trayIndex, loose.length, size.w, layout) : target}
                 trayScale={trayScale}
                 snapThreshold={snapThreshold}
+                prominentGlyph={prominentGlyph}
                 placed={placed.has(p.id)}
                 onLift={handleLift}
                 onPlaced={handlePlaced}

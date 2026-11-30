@@ -15,19 +15,21 @@ import { levelNumberOf } from '../services/levelContent';
 import { SoundService } from '../services/SoundService';
 import { colors, radii, shadow, spacing } from '../theme/colors';
 import { randomBoard, starsForMisses } from '../utils/jigsaw';
+import { EasyPuzzleScreen } from './EasyPuzzleScreen';
 import { ListenLearnScreen } from './ListenLearnScreen';
 
 const CLUE_MS = 3000;
 
 /**
  * One route for every level. The child's age group picks the game:
- *  2–4 → Listen & Learn, 4–5 → easy jigsaw, 5–7 → the original jigsaw, unchanged.
+ *  2–4 → Watch & Learn, 4–5 → Easy Puzzles + bottom picture reveal, 5–7 → full jigsaw.
  */
 export function PuzzleGameplayScreen(props: RootProps<'PuzzleGameplay'>) {
   const ageGroup = useActiveProfile().ageGroup;
   // Fixed for the life of this screen, so editing a profile can't swap games mid-level.
   const [mode] = useState<GameMode>(() => configFor(ageGroup).mode);
   if (mode === 'listen_and_learn') return <ListenLearnScreen {...props} />;
+  if (mode === 'easy_puzzle') return <EasyPuzzleScreen {...props} />;
   return <JigsawGameplay {...props} mode={mode} />;
 }
 
@@ -66,7 +68,7 @@ function JigsawGameplay({ navigation, route, mode }: RootProps<'PuzzleGameplay'>
 
   useEffect(() => {
     preloadInterstitial();
-    SoundService.instruct(`${puzzle.speak}. ${dragHint}`, language === 'hi' ? 'hi-IN' : puzzle.lang);
+    SoundService.instruct(puzzle.speak, puzzle.lang);
     return () => {
       SoundService.stopSpeaking();
       if (clueTimer.current) clearTimeout(clueTimer.current);

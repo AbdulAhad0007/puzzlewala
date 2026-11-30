@@ -1,4 +1,9 @@
 import { NUMBER_LEVEL_MAX, numberPresentationFor, type NumberPresentation } from '../config/ageGroups';
+import type { AgeGroup } from '../types/profile';
+import {
+  ANIMALS_50, BIRDS_50, COLORS_50, FRUITS_50, SEA_50, SHAPES_50, VEGETABLES_50, VEHICLES_50,
+  type RawPictureItem, type ShapeKind,
+} from './pictureSets';
 
 export type SetId =
   | 'alphabet' | 'numbers' | 'animals' | 'fruits' | 'shapes' | 'colors' | 'words' | 'hindi'
@@ -26,6 +31,10 @@ export interface Puzzle {
   art: [string, string];
   /** 'number' shows the numeral only, with no picture (number levels 31+). Default 'image'. */
   presentation?: NumberPresentation;
+  /** Exact color swatch hex for color cards / shapes. */
+  hex?: string;
+  /** Crisp geometric vector shape identifier for Shape levels. */
+  shapeKind?: ShapeKind;
 }
 
 /** The icon for tiles and cards: the picture, or the numeral for number-only levels. */
@@ -76,31 +85,23 @@ export const numberPuzzles: Puzzle[] = Array.from({ length: NUMBER_LEVEL_MAX }, 
   return { ...base, title: `${n} ${name}`, emoji, emojiCount: n, speak: `${n} ${name}`, presentation: 'image' as const };
 });
 
-const named = (setId: SetId, rows: [string, string][]): Puzzle[] =>
-  rows.map(([name, emoji], i) => ({
+const named = (setId: SetId, rows: RawPictureItem[]): Puzzle[] =>
+  rows.map(({ name, emoji, hex, shapeKind }, i) => ({
     id: `${setId}-${name.toLowerCase().replace(/\s+/g, '-')}`, setId, title: name, short: name, emoji,
     emojiCount: 1, speak: name, lang: 'en-IN' as const, art: artFor(i),
+    ...(hex ? { hex } : {}),
+    ...(shapeKind ? { shapeKind } : {}),
   }));
 
-export const animalPuzzles = named('animals', [
-  ['Lion', '🦁'], ['Elephant', '🐘'], ['Tiger', '🐯'], ['Monkey', '🐵'], ['Giraffe', '🦒'],
-  ['Zebra', '🦓'], ['Panda', '🐼'], ['Rhino', '🦏'], ['Camel', '🐫'], ['Peacock', '🦚'],
-]);
-export const fruitPuzzles = named('fruits', [
-  ['Strawberry', '🍓'], ['Mango', '🥭'], ['Banana', '🍌'], ['Apple', '🍎'], ['Grapes', '🍇'],
-  ['Orange', '🍊'], ['Watermelon', '🍉'], ['Pineapple', '🍍'], ['Cherry', '🍒'], ['Pear', '🍐'],
-]);
-export const shapePuzzles = named('shapes', [
-  ['Circle', '🔴'], ['Square', '🟦'], ['Triangle', '🔺'], ['Diamond', '🔷'], ['Star', '⭐'],
-  ['Heart', '❤️'], ['Crescent', '🌙'], ['Oval', '🥚'], ['Rectangle', '🚪'], ['Cross', '➕'],
-]);
-export const colorPuzzles = named('colors', [
-  ['Red', '🍎'], ['Blue', '🐳'], ['Green', '🐸'], ['Yellow', '🍌'], ['Orange', '🥕'],
-  ['Pink', '🌸'], ['Purple', '🍆'], ['Brown', '🐻'], ['Black', '🎱'], ['White', '🐑'],
-]);
+export const animalPuzzles = named('animals', ANIMALS_50);
+export const fruitPuzzles = named('fruits', FRUITS_50);
+export const shapePuzzles = named('shapes', SHAPES_50);
+export const colorPuzzles = named('colors', COLORS_50);
 export const wordPuzzles: Puzzle[] = named('words', [
-  ['CAT', '🐱'], ['DOG', '🐶'], ['SUN', '☀️'], ['BUS', '🚌'], ['HEN', '🐔'],
-  ['CUP', '☕'], ['BED', '🛏️'], ['PEN', '🖊️'], ['FISH', '🐟'], ['STAR', '⭐'],
+  { name: 'CAT', emoji: '🐱' }, { name: 'DOG', emoji: '🐶' }, { name: 'SUN', emoji: '☀️' },
+  { name: 'BUS', emoji: '🚌' }, { name: 'HEN', emoji: '🐔' }, { name: 'CUP', emoji: '☕' },
+  { name: 'BED', emoji: '🛏️' }, { name: 'PEN', emoji: '🖊️' }, { name: 'FISH', emoji: '🐟' },
+  { name: 'STAR', emoji: '⭐' },
 ]).map((p) => ({ ...p, glyph: p.title, speak: `${p.title.split('').join(', ')}. ${p.title}` }));
 
 const HINDI: [string, string, string][] = [
@@ -129,22 +130,10 @@ export const vyanjanPuzzles: Puzzle[] = VYANJAN.map(([letter, word, emoji], i) =
   glyph: letter, speak: `${letter} से ${word}`, lang: 'hi-IN', art: artFor(i),
 }));
 
-export const vehiclePuzzles = named('vehicles', [
-  ['Car', '🚗'], ['Bus', '🚌'], ['Train', '🚂'], ['Aeroplane', '✈️'], ['Rocket', '🚀'], ['Bicycle', '🚲'],
-  ['Helicopter', '🚁'], ['Boat', '⛵'], ['Tractor', '🚜'], ['Fire Truck', '🚒'], ['Ambulance', '🚑'], ['Auto', '🛺'],
-]);
-export const vegetablePuzzles = named('vegetables', [
-  ['Carrot', '🥕'], ['Tomato', '🍅'], ['Potato', '🥔'], ['Onion', '🧅'], ['Corn', '🌽'], ['Brinjal', '🍆'],
-  ['Broccoli', '🥦'], ['Cucumber', '🥒'], ['Chilli', '🌶️'], ['Pumpkin', '🎃'], ['Garlic', '🧄'], ['Mushroom', '🍄'],
-]);
-export const birdPuzzles = named('birds', [
-  ['Parrot', '🦜'], ['Peacock', '🦚'], ['Owl', '🦉'], ['Duck', '🦆'], ['Hen', '🐔'],
-  ['Eagle', '🦅'], ['Penguin', '🐧'], ['Flamingo', '🦩'], ['Swan', '🦢'], ['Dove', '🕊️'],
-]);
-export const seaPuzzles = named('sea', [
-  ['Fish', '🐟'], ['Whale', '🐳'], ['Dolphin', '🐬'], ['Octopus', '🐙'], ['Crab', '🦀'],
-  ['Turtle', '🐢'], ['Shark', '🦈'], ['Shrimp', '🦐'], ['Squid', '🦑'], ['Seal', '🦭'],
-]);
+export const vehiclePuzzles = named('vehicles', VEHICLES_50);
+export const vegetablePuzzles = named('vegetables', VEGETABLES_50);
+export const birdPuzzles = named('birds', BIRDS_50);
+export const seaPuzzles = named('sea', SEA_50);
 
 export interface PuzzleSet {
   id: SetId;
@@ -176,12 +165,42 @@ export const PICTURE_WORLDS: SetId[] = ['animals', 'fruits', 'shapes', 'colors']
 export const HOME_SETS: SetId[] = ['hindi', 'alphabet', 'numbers', 'animals'];
 export const MORE_SETS: SetId[] = ['vyanjan', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors', 'words'];
 
-/** Learning sets a parent can switch off in the Parent Zone. */
-export function setEnabled(id: SetId, c: { phonics: boolean; hindi: boolean; counting: boolean }): boolean {
+/** Learning sets a parent or age-group filter switches off. Word Builder is only for ages 5-7. */
+export function setEnabled(
+  id: SetId,
+  c: { phonics: boolean; hindi: boolean; counting: boolean },
+  ageGroup?: AgeGroup | null,
+): boolean {
+  if (id === 'words' && (ageGroup === '2-4' || ageGroup === '4-5')) return false;
   if (id === 'alphabet' || id === 'words') return c.phonics;
   if (id === 'hindi' || id === 'vyanjan') return c.hindi;
   if (id === 'numbers') return c.counting;
   return true;
+}
+
+export function enabledSetIdsFor(
+  c: { phonics: boolean; hindi: boolean; counting: boolean },
+  ageGroup?: AgeGroup | null,
+): SetId[] {
+  return [...HOME_SETS, ...MORE_SETS].filter((id) => setEnabled(id, c, ageGroup));
+}
+
+export function areAllLevelsCompleted(
+  solved: SolvedMap,
+  c: { phonics: boolean; hindi: boolean; counting: boolean },
+  ageGroup?: AgeGroup | null,
+): boolean {
+  const sets = enabledSetIdsFor(c, ageGroup);
+  if (sets.length === 0) return false;
+  return sets.every((id) => solvedCount(id, solved) >= SETS[id].puzzles.length);
+}
+
+export function firstStarterPuzzle(
+  c: { phonics: boolean; hindi: boolean; counting: boolean },
+  ageGroup?: AgeGroup | null,
+): Puzzle | undefined {
+  const firstId = enabledSetIdsFor(c, ageGroup)[0];
+  return firstId ? SETS[firstId].puzzles[0] : undefined;
 }
 
 /** Level ranges on the Numbers screen: tens up to 50, then hundreds up to 1000. */
