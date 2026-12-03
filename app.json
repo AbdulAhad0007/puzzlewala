@@ -8,13 +8,13 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.puzzlewala.app",
+      "bundleIdentifier": "com.devfordevs.puzzlewala",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.puzzlewala.app",
+      "package": "com.devfordevs.puzzlewala",
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",

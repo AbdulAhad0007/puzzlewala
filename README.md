@@ -120,4 +120,4 @@ SQLite is the source of truth. Each change writes the data and a queue entry in 
 - Have a lawyer review the privacy text in `src/i18n/strings.ts`, parental consent, and applicable child privacy law (COPPA, GDPR-K, India's DPDP Act), and publish a privacy policy.
 - Complete Google Play's Data Safety form and Families policy review. The app now sends data off the device.
 - Have a native speaker review the Hindi strings.
-- Replace the placeholder package name `com.puzzlewala.app`.
+- Verify Google Play Console & AdMob app registration match the package name `com.devfordevs.puzzlewala`.
