@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   banner: {
-    paddingTop: 4,
+    marginTop: 4,
     backgroundColor: colors.card,
   },
   bar: {

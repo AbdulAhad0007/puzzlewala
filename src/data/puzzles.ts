@@ -7,8 +7,9 @@ import {
 
 export type SetId =
   | 'alphabet' | 'numbers' | 'animals' | 'fruits' | 'shapes' | 'colors' | 'words' | 'hindi'
-  | 'vyanjan' | 'vehicles' | 'vegetables' | 'birds' | 'sea';
+  | 'vehicles' | 'vegetables' | 'birds' | 'sea';
 export type SpeechLang = 'en-IN' | 'hi-IN';
+export type HindiSection = 'swar' | 'vyanjan' | 'samyukt';
 
 export interface Puzzle {
   id: string;
@@ -22,6 +23,8 @@ export interface Puzzle {
   emojiCount: number;
   /** Big glyph painted on the artwork, if any. */
   glyph?: string;
+  /** Grouping inside Hindi Aksharmala (Swar, Vyanjan, Samyukt). */
+  hindiGroup?: HindiSection;
   /** Text read aloud by the speaker button. */
   speak: string;
   /** Sound the letter makes, shown on the completion screen. */
@@ -104,30 +107,95 @@ export const wordPuzzles: Puzzle[] = named('words', [
   { name: 'STAR', emoji: '⭐' },
 ]).map((p) => ({ ...p, glyph: p.title, speak: `${p.title.split('').join(', ')}. ${p.title}` }));
 
-const HINDI: [string, string, string][] = [
-  ['अ', 'अनानास', '🍍'], ['आ', 'आम', '🥭'], ['इ', 'इंजन', '🚂'], ['ई', 'ईंट', '🧱'],
-  ['उ', 'उल्लू', '🦉'], ['ऊ', 'ऊन', '🧶'], ['ए', 'एड़ी', '🦶'], ['ऐ', 'ऐनक', '👓'],
-  ['ओ', 'ओला', '🧊'], ['औ', 'औरत', '👩'], ['अं', 'अंगूर', '🍇'],
+type HindiRow = [
+  id: string,
+  letter: string,
+  word: string,
+  emoji: string,
+  group: HindiSection,
+  shapeKind?: ShapeKind,
+  hex?: string,
 ];
-export const hindiPuzzles: Puzzle[] = HINDI.map(([letter, word, emoji], i) => ({
-  id: `hindi-${i + 1}`, setId: 'hindi', title: `${letter} से ${word}`, short: letter, emoji, emojiCount: 1,
-  glyph: letter, speak: `${letter} से ${word}`, lang: 'hi-IN', art: artFor(i),
-}));
 
-// Common consonants with a word a young child knows. ङ, ञ, ण and ष are left out: no simple picture words.
-const VYANJAN: [string, string, string][] = [
-  ['क', 'कबूतर', '🕊️'], ['ख', 'खरगोश', '🐰'], ['ग', 'गाय', '🐄'], ['घ', 'घर', '🏠'],
-  ['च', 'चम्मच', '🥄'], ['छ', 'छाता', '☂️'], ['ज', 'जहाज़', '🚢'], ['झ', 'झंडा', '🚩'],
-  ['ट', 'टमाटर', '🍅'], ['ठ', 'ठेला', '🛒'], ['ड', 'डमरू', '🥁'], ['ढ', 'ढोल', '🪘'],
-  ['त', 'तितली', '🦋'], ['थ', 'थाली', '🍽️'], ['द', 'दवात', '🖋️'], ['ध', 'धनुष', '🏹'],
-  ['न', 'नल', '🚰'], ['प', 'पतंग', '🪁'], ['फ', 'फूल', '🌸'], ['ब', 'बकरी', '🐐'],
-  ['भ', 'भालू', '🐻'], ['म', 'मछली', '🐟'], ['य', 'यान', '🚀'], ['र', 'रस्सी', '🪢'],
-  ['ल', 'लट्टू', '🪀'], ['व', 'वन', '🌳'], ['श', 'शेर', '🦁'], ['स', 'सेब', '🍎'],
-  ['ह', 'हाथी', '🐘'], ['त्र', 'त्रिशूल', '🔱'],
+/**
+ * Complete Hindi Varnmala in Aksharmala: 13 Swar (अ–अः), 33 Vyanjan (क–ह),
+ * 4 Samyukt Vyanjan (क्ष–श्र), and 2 Dwigun (ड़, ढ़). Existing hindi-1..11 and vyanjan-1..30
+ * IDs are preserved so saved child progress carries over seamlessly.
+ */
+const HINDI: HindiRow[] = [
+  // स्वर (Swar)
+  ['hindi-1', 'अ', 'अनानास', '🍍', 'swar'],
+  ['hindi-2', 'आ', 'आम', '🥭', 'swar'],
+  ['hindi-3', 'इ', 'इंजन', '🚂', 'swar'],
+  ['hindi-4', 'ई', 'ईंट', '🧱', 'swar'],
+  ['hindi-5', 'उ', 'उल्लू', '🦉', 'swar'],
+  ['hindi-6', 'ऊ', 'ऊन', '🧶', 'swar'],
+  ['hindi-swar-ri', 'ऋ', 'ऋषि', '🧘', 'swar'],
+  ['hindi-7', 'ए', 'एड़ी', '🦶', 'swar'],
+  ['hindi-8', 'ऐ', 'ऐनक', '👓', 'swar'],
+  ['hindi-9', 'ओ', 'ओला', '🧊', 'swar'],
+  ['hindi-10', 'औ', 'औरत', '👩', 'swar'],
+  ['hindi-11', 'अं', 'अंगूर', '🍇', 'swar'],
+  ['hindi-swar-aha', 'अः', 'प्रातः', '🌅', 'swar'],
+
+  // व्यंजन (Vyanjan)
+  ['vyanjan-1', 'क', 'कबूतर', '🕊️', 'vyanjan'],
+  ['vyanjan-2', 'ख', 'खरगोश', '🐰', 'vyanjan'],
+  ['vyanjan-3', 'ग', 'गाय', '🐄', 'vyanjan'],
+  ['vyanjan-4', 'घ', 'घर', '🏠', 'vyanjan'],
+  ['hindi-nga', 'ङ', 'रंग', '🎨', 'vyanjan'],
+  ['vyanjan-5', 'च', 'चम्मच', '🥄', 'vyanjan'],
+  ['vyanjan-6', 'छ', 'छाता', '☂️', 'vyanjan'],
+  ['vyanjan-7', 'ज', 'जहाज़', '🚢', 'vyanjan'],
+  ['vyanjan-8', 'झ', 'झंडा', '🚩', 'vyanjan'],
+  ['hindi-nya', 'ञ', 'मंच', '🎭', 'vyanjan'],
+  ['vyanjan-9', 'ट', 'टमाटर', '🍅', 'vyanjan'],
+  ['vyanjan-10', 'ठ', 'ठेला', '🛒', 'vyanjan'],
+  ['vyanjan-11', 'ड', 'डमरू', '🥁', 'vyanjan'],
+  ['vyanjan-12', 'ढ', 'ढोल', '🪘', 'vyanjan'],
+  ['hindi-nna', 'ण', 'हिरण', '🦌', 'vyanjan'],
+  ['vyanjan-13', 'त', 'तितली', '🦋', 'vyanjan'],
+  ['vyanjan-14', 'थ', 'थाली', '🍽️', 'vyanjan'],
+  ['vyanjan-15', 'द', 'दवात', '🖋️', 'vyanjan'],
+  ['vyanjan-16', 'ध', 'धनुष', '🏹', 'vyanjan'],
+  ['vyanjan-17', 'न', 'नल', '🚰', 'vyanjan'],
+  ['vyanjan-18', 'प', 'पतंग', '🪁', 'vyanjan'],
+  ['vyanjan-19', 'फ', 'फूल', '🌸', 'vyanjan'],
+  ['vyanjan-20', 'ब', 'बकरी', '🐐', 'vyanjan'],
+  ['vyanjan-21', 'भ', 'भालू', '🐻', 'vyanjan'],
+  ['vyanjan-22', 'म', 'मछली', '🐟', 'vyanjan'],
+  ['vyanjan-23', 'य', 'यान', '🚀', 'vyanjan'],
+  ['vyanjan-24', 'र', 'रस्सी', '🪢', 'vyanjan'],
+  ['vyanjan-25', 'ल', 'लट्टू', '🪀', 'vyanjan'],
+  ['vyanjan-26', 'व', 'वन', '🌳', 'vyanjan'],
+  ['vyanjan-27', 'श', 'शेर', '🦁', 'vyanjan'],
+  ['hindi-ssa', 'ष', 'षट्कोण', '🛑', 'vyanjan', 'hexagon', '#7FA8E6'],
+  ['vyanjan-28', 'स', 'सेब', '🍎', 'vyanjan'],
+  ['vyanjan-29', 'ह', 'हाथी', '🐘', 'vyanjan'],
+
+  // संयुक्त व अतिरिक्त अक्षर (Samyukt & Extra)
+  ['hindi-ksha', 'क्ष', 'क्षत्रिय', '🛡️', 'samyukt'],
+  ['vyanjan-30', 'त्र', 'त्रिशूल', '🔱', 'samyukt'],
+  ['hindi-gya', 'ज्ञ', 'ज्ञानी', '📖', 'samyukt'],
+  ['hindi-shra', 'श्र', 'श्रमिक', '👷', 'samyukt'],
+  ['hindi-dda', 'ड़', 'सड़क', '🛣️', 'samyukt'],
+  ['hindi-ddha', 'ढ़', 'सीढ़ी', '🪜', 'samyukt'],
 ];
-export const vyanjanPuzzles: Puzzle[] = VYANJAN.map(([letter, word, emoji], i) => ({
-  id: `vyanjan-${i + 1}`, setId: 'vyanjan', title: `${letter} से ${word}`, short: letter, emoji, emojiCount: 1,
-  glyph: letter, speak: `${letter} से ${word}`, lang: 'hi-IN', art: artFor(i),
+
+export const hindiPuzzles: Puzzle[] = HINDI.map(([id, letter, word, emoji, hindiGroup, shapeKind, hex], i) => ({
+  id,
+  setId: 'hindi',
+  title: `${letter} से ${word}`,
+  short: letter,
+  emoji,
+  emojiCount: 1,
+  glyph: letter,
+  hindiGroup,
+  speak: `${letter} से ${word}`,
+  lang: 'hi-IN',
+  art: artFor(i),
+  ...(shapeKind ? { shapeKind } : {}),
+  ...(hex ? { hex } : {}),
 }));
 
 export const vehiclePuzzles = named('vehicles', VEHICLES_50);
@@ -152,7 +220,6 @@ export const SETS: Record<SetId, PuzzleSet> = {
   colors: { id: 'colors', emoji: '🎨', color: '#7DD6BE', soft: '#E2F6F0', puzzles: colorPuzzles },
   words: { id: 'words', emoji: '📝', color: '#6CC6D6', soft: '#E0F4F8', puzzles: wordPuzzles },
   hindi: { id: 'hindi', emoji: 'अ', color: '#F2A07A', soft: '#FDECE3', puzzles: hindiPuzzles },
-  vyanjan: { id: 'vyanjan', emoji: 'क', color: '#D99BCB', soft: '#F8EAF4', puzzles: vyanjanPuzzles },
   vehicles: { id: 'vehicles', emoji: '🚂', color: '#7FA8E6', soft: '#E7EEFB', puzzles: vehiclePuzzles },
   vegetables: { id: 'vegetables', emoji: '🥕', color: '#8FD3A0', soft: '#E5F6EA', puzzles: vegetablePuzzles },
   birds: { id: 'birds', emoji: '🦜', color: '#F2BE5C', soft: '#FDF2DC', puzzles: birdPuzzles },
@@ -163,7 +230,7 @@ export const PICTURE_WORLDS: SetId[] = ['animals', 'fruits', 'shapes', 'colors']
 
 /** Sets shown on the Home screen. Everything else lives on the Puzzles screen, never both. */
 export const HOME_SETS: SetId[] = ['hindi', 'alphabet', 'numbers', 'animals'];
-export const MORE_SETS: SetId[] = ['vyanjan', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors', 'words'];
+export const MORE_SETS: SetId[] = ['vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors', 'words'];
 
 /** Learning sets a parent or age-group filter switches off. Word Builder is only for ages 5-7. */
 export function setEnabled(
@@ -173,7 +240,7 @@ export function setEnabled(
 ): boolean {
   if (id === 'words' && (ageGroup === '2-4' || ageGroup === '4-5')) return false;
   if (id === 'alphabet' || id === 'words') return c.phonics;
-  if (id === 'hindi' || id === 'vyanjan') return c.hindi;
+  if (id === 'hindi') return c.hindi;
   if (id === 'numbers') return c.counting;
   return true;
 }
@@ -262,7 +329,7 @@ export const BADGES: Badge[] = [
   { id: 'fruits', name: 'Fruit Friend', nameHi: 'फलों का दोस्त', emoji: '🍓', goal: 'Finish 5 fruits', goalHi: '5 फल पूरे करो', earned: (s) => solvedCount('fruits', s) >= 5 },
   { id: 'shapes', name: 'Shape Wizard', nameHi: 'आकार जादूगर', emoji: '🔷', goal: 'Finish 5 shapes', goalHi: '5 आकार पूरे करो', earned: (s) => solvedCount('shapes', s) >= 5 },
   { id: 'words', name: 'Word Builder', nameHi: 'शब्द निर्माता', emoji: '📝', goal: 'Finish 5 words', goalHi: '5 शब्द पूरे करो', earned: (s) => solvedCount('words', s) >= 5 },
-  { id: 'vyanjan', name: 'Hindi Hero', nameHi: 'हिंदी हीरो', emoji: 'क', goal: 'Finish 10 Vyanjan', goalHi: '10 व्यंजन पूरे करो', earned: (s) => solvedCount('vyanjan', s) >= 10 },
+  { id: 'vyanjan', name: 'Hindi Hero', nameHi: 'हिंदी हीरो', emoji: 'अ', goal: 'Finish 20 Aksharmala letters', goalHi: 'अक्षरमाला के 20 अक्षर पूरे करो', earned: (s) => solvedCount('hindi', s) >= 20 },
   { id: 'vehicles', name: 'Speed Racer', nameHi: 'तेज़ सवार', emoji: '🚂', goal: 'Finish 5 vehicles', goalHi: '5 गाड़ियाँ पूरी करो', earned: (s) => solvedCount('vehicles', s) >= 5 },
   { id: 'veggies', name: 'Veggie Chef', nameHi: 'सब्ज़ी शेफ़', emoji: '🥕', goal: 'Finish 5 vegetables', goalHi: '5 सब्ज़ियाँ पूरी करो', earned: (s) => solvedCount('vegetables', s) >= 5 },
   { id: 'nature', name: 'Nature Buddy', nameHi: 'प्रकृति दोस्त', emoji: '🐳', goal: 'Finish 5 birds & 5 sea animals', goalHi: '5 पक्षी और 5 समुद्री जीव पूरे करो', earned: (s) => solvedCount('birds', s) >= 5 && solvedCount('sea', s) >= 5 },

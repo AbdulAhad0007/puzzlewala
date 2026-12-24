@@ -55,6 +55,24 @@ const HINDI_E_BASE: StrokePts[] = [
   linePts([20, 28], [80, 28]),
 ];
 
+const HINDI_DA_STROKES: StrokePts[] = [
+  linePts([56, 28], [56, 38]),
+  [...arcPts(44, 50, 14, 12, -45, -265, 16), ...arcPts(50, 76, 18, 16, -90, 155, 20)],
+  linePts([22, 28], [78, 28]),
+];
+
+const HINDI_DHA_STROKES: StrokePts[] = [
+  linePts([58, 28], [58, 44]),
+  [...arcPts(48, 68, 21, 22, -65, -335, 24), ...arcPts(59, 75, 7, 7, 130, -210, 16)],
+  linePts([22, 28], [80, 28]),
+];
+
+const HINDI_PA_STROKES: StrokePts[] = [
+  [[32, 28], [32, 58], ...arcPts(50, 58, 18, 18, 180, 10, 18), [68, 54]],
+  linePts([68, 28], [68, 96]),
+  linePts([20, 28], [82, 28]),
+];
+
 /**
  * Natural handwriting strokes inside a 100x120 character box for English A-Z, Digits 0-9,
  * and every Devanagari Swar & Vyanjan in Hindi Varnmala.
@@ -132,6 +150,12 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     [...arcPts(60, 68, 16, 15, -140, 25, 18), [73, 88]],
     linePts([20, 28], [82, 28]),
   ],
+  'ऋ': [
+    linePts([50, 28], [50, 96]),
+    [[24, 44], [50, 58], [26, 86]],
+    [[50, 58], [68, 42], ...arcPts(70, 52, 12, 10, -45, 210, 14), ...arcPts(66, 76, 13, 14, -90, 200, 16)],
+    linePts([18, 28], [84, 28]),
+  ],
   'ए': HINDI_E_BASE,
   'ऐ': [
     ...HINDI_E_BASE,
@@ -150,6 +174,12 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     ...HINDI_A_BASE,
     linePts([48, 28], [80, 28]),
     arcPts(66, 13, 5, 5, 0, 360, 14),
+  ],
+  'अः': [
+    ...shiftStrokes(HINDI_A_BASE, -6, 0),
+    linePts([42, 28], [72, 28]),
+    arcPts(78, 50, 5, 5, 0, 360, 14),
+    arcPts(78, 76, 5, 5, 0, 360, 14),
   ],
 
   // Hindi Vyanjan (Consonants)
@@ -175,6 +205,10 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     linePts([68, 28], [68, 96]),
     linePts([20, 28], [82, 28]),
   ],
+  'ङ': [
+    ...shiftStrokes(HINDI_DA_STROKES, -4, 0),
+    arcPts(76, 56, 4.5, 4.5, 0, 360, 14),
+  ],
   'च': [
     [[22, 54], [42, 54], ...arcPts(52, 62, 16, 18, 165, 10, 18), [68, 54]],
     linePts([68, 28], [68, 96]),
@@ -197,6 +231,12 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     linePts([72, 28], [72, 96]),
     linePts([18, 28], [84, 28]),
   ],
+  'ञ': [
+    [...arcPts(36, 58, 16, 18, -130, 130, 20), [36, 76]],
+    linePts([52, 58], [68, 58]),
+    linePts([68, 28], [68, 96]),
+    linePts([20, 28], [82, 28]),
+  ],
   'ट': [
     linePts([58, 28], [58, 44]),
     arcPts(48, 68, 21, 22, -65, -315, 24),
@@ -207,15 +247,12 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     arcPts(50, 68, 21, 23, -90, -450, 28),
     linePts([22, 28], [78, 28]),
   ],
-  'ड': [
-    linePts([56, 28], [56, 38]),
-    [...arcPts(44, 50, 14, 12, -45, -265, 16), ...arcPts(50, 76, 18, 16, -90, 155, 20)],
-    linePts([22, 28], [78, 28]),
-  ],
-  'ढ': [
-    linePts([58, 28], [58, 44]),
-    [...arcPts(48, 68, 21, 22, -65, -335, 24), ...arcPts(59, 75, 7, 7, 130, -210, 16)],
-    linePts([22, 28], [80, 28]),
+  'ड': HINDI_DA_STROKES,
+  'ढ': HINDI_DHA_STROKES,
+  'ण': [
+    [[26, 28], [26, 62], ...arcPts(39, 62, 13, 18, 180, 0, 18), [52, 28]],
+    linePts([68, 28], [68, 96]),
+    linePts([18, 28], [82, 28]),
   ],
   'त': [
     linePts([68, 28], [68, 96]),
@@ -243,11 +280,7 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     linePts([68, 28], [68, 96]),
     linePts([20, 28], [82, 28]),
   ],
-  'प': [
-    [[32, 28], [32, 58], ...arcPts(50, 58, 18, 18, 180, 10, 18), [68, 54]],
-    linePts([68, 28], [68, 96]),
-    linePts([20, 28], [82, 28]),
-  ],
+  'प': HINDI_PA_STROKES,
   'फ': [
     [[28, 28], [28, 54], ...arcPts(39, 54, 11, 14, 180, 10, 14), [50, 52]],
     linePts([50, 28], [50, 96]),
@@ -296,6 +329,12 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     linePts([72, 28], [72, 96]),
     linePts([58, 28], [84, 28]),
   ],
+  'ष': [
+    HINDI_PA_STROKES[0],
+    linePts([34, 40], [66, 70]),
+    HINDI_PA_STROKES[1],
+    HINDI_PA_STROKES[2],
+  ],
   'स': [
     [[30, 32], ...arcPts(38, 48, 14, 14, -95, 100, 16), [26, 62], [22, 57], [28, 53], [48, 94]],
     linePts([46, 58], [70, 58]),
@@ -308,11 +347,37 @@ export const GLYPH_STROKES: Record<string, StrokePts[]> = {
     arcPts(52, 70, 11, 10, -40, 130, 14),
     linePts([22, 28], [78, 28]),
   ],
+  'क्ष': [
+    [...arcPts(35, 39, 10, 9, -20, -340, 18), ...arcPts(36, 56, 14, 12, -110, 105, 16), ...arcPts(34, 76, 13, 12, -90, 160, 18), [44, 94]],
+    linePts([46, 56], [70, 56]),
+    linePts([70, 28], [70, 96]),
+    linePts([54, 28], [84, 28]),
+  ],
   'त्र': [
     linePts([66, 28], [66, 96]),
     [[66, 56], [42, 44], [28, 50]],
     linePts([66, 56], [28, 88]),
     linePts([20, 28], [82, 28]),
+  ],
+  'ज्ञ': [
+    [[26, 52], [44, 52], ...arcPts(40, 65, 14, 13, -80, 145, 18), [28, 72], [44, 94]],
+    linePts([44, 52], [70, 52]),
+    linePts([70, 28], [70, 96]),
+    linePts([18, 28], [84, 28]),
+  ],
+  'श्र': [
+    [...arcPts(35, 42, 10, 9, 170, -160, 18), [42, 50], [68, 56]],
+    linePts([54, 54], [28, 86]),
+    linePts([68, 28], [68, 96]),
+    linePts([52, 28], [84, 28]),
+  ],
+  'ड़': [
+    ...HINDI_DA_STROKES,
+    arcPts(48, 102, 4.5, 4.5, 0, 360, 14),
+  ],
+  'ढ़': [
+    ...HINDI_DHA_STROKES,
+    arcPts(48, 102, 4.5, 4.5, 0, 360, 14),
   ],
 };
 
@@ -378,8 +443,11 @@ export function buildWritePlan(rawText: string): StrokePlan | TextPlan {
   const trimmed = rawText.trim();
   if (!trimmed) return { kind: 'text', text: '' };
 
-  // Match whole Devanagari conjunct/ligature glyphs (e.g. 'अं', 'त्र') before splitting characters.
-  const exactDefs = GLYPH_STROKES[trimmed];
+  // Match whole Devanagari conjunct/ligature glyphs (e.g. 'अं', 'त्र', 'ड़') before splitting characters.
+  const exactDefs =
+    GLYPH_STROKES[trimmed] ??
+    GLYPH_STROKES[trimmed.normalize('NFC')] ??
+    GLYPH_STROKES[trimmed.normalize('NFD')];
   if (exactDefs) {
     const strokes = exactDefs.map(measureStroke);
     const totalLen = strokes.reduce((acc, s) => acc + s.len, 0);

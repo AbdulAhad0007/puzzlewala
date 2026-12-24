@@ -28,7 +28,7 @@ function ListenLearnSession({ navigation, route }: RootProps<'PuzzleGameplay'>) 
   const completePuzzle = useAppStore((s) => s.completePuzzle);
 
   const accent = useMemo(() => pickLearnAccent(puzzle), [puzzle]);
-  const isHindiSet = puzzle.setId === 'hindi' || puzzle.setId === 'vyanjan';
+  const isHindiSet = puzzle.setId === 'hindi';
   const isNumberSet = puzzle.setId === 'numbers';
   const isPictureWordSet = PICTURE_WORD_SETS.has(puzzle.setId);
 

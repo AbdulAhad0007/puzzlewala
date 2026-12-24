@@ -21,7 +21,7 @@ export function SetCard({ id, solved, onPress }: { id: SetId; solved: SolvedMap;
       style={[styles.card, { backgroundColor: set.soft, borderColor: `${set.color}44`, borderBottomColor: set.color }]}
     >
       <View style={styles.emojiCircle}>
-        <Text style={[styles.emoji, (id === 'hindi' || id === 'vyanjan') && styles.glyph]}>{set.emoji}</Text>
+        <Text style={[styles.emoji, id === 'hindi' && styles.glyph]}>{set.emoji}</Text>
       </View>
       <Txt weight="black" size={18} numberOfLines={1} adjustsFontSizeToFit style={styles.center}>{name}</Txt>
       <View style={styles.progressRow}>

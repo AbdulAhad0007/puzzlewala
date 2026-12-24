@@ -68,6 +68,9 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId, pro
   if (heroLetter && glyph) {
     const isDevanagari = /[\u0900-\u097F]/.test(glyph);
     const letterSize = Math.min(w / (glyph.length * 0.72 + 0.3), h * 0.56);
+    const shapeScale = (Math.min(w, h) * 0.72) / 100;
+    const shapeTx = (w - 100 * shapeScale) / 2;
+    const shapeTy = (h - 100 * shapeScale) / 2;
     return (
       <G>
         <Defs>
@@ -77,9 +80,15 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId, pro
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={w} height={h} fill={`url(#${gradientId})`} />
-        <SvgText x={w / 2} y={h / 2 + h * 0.25} fontSize={h * 0.68} textAnchor="middle" opacity={0.28}>
-          {puzzle.emoji}
-        </SvgText>
+        {puzzle.shapeKind ? (
+          <G opacity={0.28} transform={`translate(${shapeTx.toFixed(1)}, ${shapeTy.toFixed(1)}) scale(${shapeScale.toFixed(3)})`}>
+            <ShapeGraphicContent kind={puzzle.shapeKind} fill={puzzle.hex ?? colors.skyBlueDark} />
+          </G>
+        ) : (
+          <SvgText x={w / 2} y={h / 2 + h * 0.25} fontSize={h * 0.68} textAnchor="middle" opacity={0.28}>
+            {puzzle.emoji}
+          </SvgText>
+        )}
         <SvgText
           x={w / 2}
           y={h / 2 + letterSize * 0.34}
@@ -103,6 +112,7 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId, pro
     const scale = (Math.min(w, h) - pad * 2) / 100;
     const tx = (w - 100 * scale) / 2;
     const ty = (h - 100 * scale) / 2;
+    const cornerSize = glyph ? Math.min(w / (glyph.length * 0.72 + 0.3), h * 0.28) : 0;
     return (
       <G>
         <Defs>
@@ -115,6 +125,21 @@ export const PuzzleArt = memo(function PuzzleArt({ puzzle, w, h, gradientId, pro
         <G transform={`translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${scale.toFixed(3)})`}>
           <ShapeGraphicContent kind={puzzle.shapeKind} fill={puzzle.hex ?? colors.skyBlueDark} />
         </G>
+        {glyph ? (
+          <SvgText
+            x={cornerSize * 0.62}
+            y={cornerSize * 1.02}
+            fontSize={cornerSize}
+            fontFamily={/[\u0900-\u097F]/.test(glyph) ? undefined : fonts.black}
+            fontWeight={/[\u0900-\u097F]/.test(glyph) ? '800' : undefined}
+            textAnchor="middle"
+            fill={colors.textDark}
+            stroke={colors.white}
+            strokeWidth={Math.max(2, cornerSize * 0.04)}
+          >
+            {glyph}
+          </SvgText>
+        ) : null}
       </G>
     );
   }

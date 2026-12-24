@@ -109,6 +109,85 @@ describe('Banner reservation height stability', () => {
     // Larger measured height updates cleanly.
     expect(resolveBannerSlotHeight(360, 66)).toBe(66);
   });
+
+  it('keeps bottom banner slot height reserved by default even when native ads are unavailable or failed', () => {
+    const mockUseWindowDimensions = jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 }));
+    const renderWithState = (opts: {
+      hasAdsLib: boolean;
+      bannerUnitId: string;
+      sdkReady: boolean;
+      failed: boolean;
+      reserveSpace?: boolean;
+    }) => {
+      let el: any = null;
+      try {
+        jest.isolateModules(() => {
+          const states = [opts.sdkReady, opts.failed, null, 0];
+          let idx = 0;
+          jest.doMock('react', () => ({
+            ...jest.requireActual('react'),
+            useState: (init: unknown) => {
+              const val = idx < states.length ? states[idx++] : (typeof init === 'function' ? (init as () => unknown)() : init);
+              return [val, jest.fn()];
+            },
+            useEffect: jest.fn(),
+            useRef: (init: unknown) => ({ current: init }),
+            useCallback: (fn: unknown) => fn,
+          }));
+          jest.doMock('react-native', () => ({
+            AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
+            StyleSheet: { create: (s: unknown) => s },
+            useWindowDimensions: mockUseWindowDimensions,
+            View: 'View',
+          }));
+          const harness = createAdsHarness();
+          jest.doMock('../services/ads', () => ({
+            AD_UNITS: { banner: opts.bannerUnitId, interstitial: '' },
+            adsLib: opts.hasAdsLib ? harness.mockModule : null,
+            CHILD_SAFE_REQUEST: { requestNonPersonalizedAdsOnly: true },
+            initAds: jest.fn(async () => undefined),
+            isAdsInitialized: () => opts.sdkReady,
+          }));
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          const { AdBanner } = require('../components/AdBanner.native') as typeof import('../components/AdBanner.native');
+          el = AdBanner(opts.reserveSpace === undefined ? undefined : { reserveSpace: opts.reserveSpace });
+        });
+      } finally {
+        jest.dontMock('react');
+        jest.dontMock('react-native');
+        jest.dontMock('../services/ads');
+      }
+      return el;
+    };
+
+    // Expo Go / missing native AdMob module still reserves the bottom banner slot by default.
+    const noNativeEl = renderWithState({ hasAdsLib: false, bannerUnitId: '', sdkReady: false, failed: false });
+    expect(noNativeEl).not.toBeNull();
+    expect(noNativeEl.props.testID).toBe('ad-banner-slot');
+    expect(noNativeEl.props.style[1]).toEqual({ height: 65, minHeight: 65 });
+
+    // Empty banner unit ID still reserves the bottom banner slot by default.
+    const noUnitEl = renderWithState({ hasAdsLib: true, bannerUnitId: '', sdkReady: true, failed: false });
+    expect(noUnitEl).not.toBeNull();
+    expect(noUnitEl.props.testID).toBe('ad-banner-slot');
+    expect(noUnitEl.props.style[1]).toEqual({ height: 65, minHeight: 65 });
+
+    // Failed ad load keeps the reserved bottom slot intact instead of collapsing.
+    const failedEl = renderWithState({ hasAdsLib: true, bannerUnitId: 'unit-1', sdkReady: true, failed: true });
+    expect(failedEl).not.toBeNull();
+    expect(failedEl.props.testID).toBe('ad-banner-slot');
+    expect(failedEl.props.style[1]).toEqual({ height: 65, minHeight: 65 });
+
+    // Opting out explicitly collapses as before.
+    const collapsedEl = renderWithState({
+      hasAdsLib: false,
+      bannerUnitId: '',
+      sdkReady: false,
+      failed: false,
+      reserveSpace: false,
+    });
+    expect(collapsedEl).toBeNull();
+  });
 });
 
 describe('Child-safe AdMob initialization and interstitial lifecycle', () => {

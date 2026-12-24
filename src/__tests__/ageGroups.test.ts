@@ -355,10 +355,22 @@ describe('Hindi Varnmala speech selection & stroke writing', () => {
     expect(APP_SPEECH_PITCH).toBeGreaterThanOrEqual(1);
   });
 
-  it('provides pure Hindi Devanagari labels and stroke paths for all Swar & Vyanjan', () => {
-    const hindiSets = [...SETS.hindi.puzzles, ...SETS.vyanjan.puzzles];
-    expect(hindiSets).toHaveLength(41);
-    for (const p of hindiSets) {
+  it('provides pure Hindi Devanagari labels, grouping, and stroke paths for complete Aksharmala', () => {
+    const hindi = SETS.hindi.puzzles;
+    expect(hindi).toHaveLength(52);
+    expect(hindi.filter((p) => p.hindiGroup === 'swar')).toHaveLength(13);
+    expect(hindi.filter((p) => p.hindiGroup === 'vyanjan')).toHaveLength(33);
+    expect(hindi.filter((p) => p.hindiGroup === 'samyukt')).toHaveLength(6);
+
+    // Every Swar, Vyanjan, Samyukt and Extra character lives in Aksharmala, and legacy IDs stay valid.
+    expect(hindi.map((p) => p.short)).toEqual(
+      expect.arrayContaining(['ऋ', 'अः', 'ङ', 'ञ', 'ण', 'ष', 'क्ष', 'त्र', 'ज्ञ', 'श्र', 'ड़', 'ढ़']),
+    );
+    expect(getPuzzle('vyanjan-1').setId).toBe('hindi');
+    expect(getPuzzle('vyanjan-30').setId).toBe('hindi');
+
+    for (const p of hindi) {
+      expect(p.setId).toBe('hindi');
       expect(p.lang).toBe('hi-IN');
       expect(p.title).toContain(' से ');
       expect(p.speak).toBe(p.title);

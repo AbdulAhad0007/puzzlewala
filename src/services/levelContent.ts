@@ -65,7 +65,7 @@ export function answerLabel(puzzle: Puzzle): string {
 
 function questionFor(puzzle: Puzzle): string {
   switch (puzzle.setId) {
-    case 'alphabet': case 'hindi': case 'vyanjan': case 'numbers':
+    case 'alphabet': case 'hindi': case 'numbers':
       return puzzle.speak;
     case 'colors':
       return `Find ${puzzle.title}!`;

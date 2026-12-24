@@ -30,12 +30,13 @@ function BannerRetryWatcher({ onForegroundRetry }: { onForegroundRetry: () => vo
 /**
  * Child-safe anchored adaptive banner ad.
  * Waits for AdMob SDK initialization (so child-directed flags are always applied first),
- * passes full window width explicitly for New Architecture/Fabric reliability, and
- * auto-retries on transient network failures.
+ * passes full window width explicitly for New Architecture/Fabric reliability,
+ * auto-retries on transient network failures, and keeps the bottom slot height reserved
+ * even when no ad can be displayed (offline, no-fill, or missing native ads module).
  */
-export function AdBanner({ style, reserveSpace = false }: {
+export function AdBanner({ style, reserveSpace = true }: {
   style?: StyleProp<ViewStyle>;
-  /** Keeps a fixed slot height while loading/retrying so boards like JigsawBoard never shift. */
+  /** Keeps a fixed slot height when no ad is shown so screens never jump or collapse. */
   reserveSpace?: boolean;
 } = {}) {
   const { width } = useWindowDimensions();
@@ -71,17 +72,19 @@ export function AdBanner({ style, reserveSpace = false }: {
     setAttempt((n) => n + 1);
   }, []);
 
-  if (!adsLib || !AD_UNITS.banner) return null;
-
   const bannerWidth = Math.max(320, Math.floor(width));
   const slotHeight = resolveBannerSlotHeight(width, loadedHeight);
   const slotStyle = reserveSpace ? { height: slotHeight, minHeight: slotHeight } : { minHeight: loadedHeight ?? 0 };
+
+  if (!adsLib || !AD_UNITS.banner) {
+    return reserveSpace ? <View testID="ad-banner-slot" style={[styles.wrap, slotStyle, style]} /> : null;
+  }
 
   if (!sdkReady || (failed && !reserveSpace)) {
     return (
       <>
         {failed ? <BannerRetryWatcher onForegroundRetry={retryNow} /> : null}
-        {reserveSpace ? <View style={[styles.wrap, slotStyle, style]} /> : null}
+        {reserveSpace ? <View testID="ad-banner-slot" style={[styles.wrap, slotStyle, style]} /> : null}
       </>
     );
   }
@@ -89,7 +92,7 @@ export function AdBanner({ style, reserveSpace = false }: {
   const { BannerAd, BannerAdSize } = adsLib;
 
   return (
-    <View style={[styles.wrap, slotStyle, style]}>
+    <View testID="ad-banner-slot" style={[styles.wrap, slotStyle, style]}>
       {!failed ? (
         <BannerAd
           key={`${AD_UNITS.banner}-${attempt}`}

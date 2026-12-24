@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { gameConfig } from '../constants/gameConfig';
 import { isOverPlayLimit, useAppStore, FIRST_SOLVE_COINS, QUEST_REWARD, REPLAY_COINS } from '../context/useAppStore';
 import {
-  alphabetPuzzles, firstOpenPuzzle, getPuzzle, levelState, nextPuzzleInSet, numberPuzzles, SETS,
+  alphabetPuzzles, firstOpenPuzzle, getPuzzle, hindiPuzzles, levelState, nextPuzzleInSet, numberPuzzles, SETS,
 } from '../data/puzzles';
 import { listProfiles, loadChildState } from '../services/gameRepository';
 import { SoundService } from '../services/SoundService';
@@ -126,6 +126,7 @@ describe('math gate', () => {
 describe('puzzle data', () => {
   it('has the promised counts and unique ids', () => {
     expect(alphabetPuzzles).toHaveLength(26);
+    expect(hindiPuzzles).toHaveLength(52);
     expect(numberPuzzles).toHaveLength(1000);
     const pictures = ['animals', 'vehicles', 'fruits', 'vegetables', 'birds', 'sea', 'shapes', 'colors'] as const;
     for (const id of pictures) expect(SETS[id].puzzles).toHaveLength(50);
